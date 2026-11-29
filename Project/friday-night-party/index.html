@@ -1,0 +1,200 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Anton;src:url(fonts/Anton-Regular.ttf)}
+@font-face{font-family:Mont;src:url(fonts/Montserrat.ttf);font-weight:100 900}
+@font-face{font-family:Arch;src:url(fonts/ArchivoBlack-Regular.ttf)}
+html,body{margin:0;padding:0;background:#000}
+#v{position:relative;width:720px;height:1280px;overflow:hidden;background:#0b0c10}
+.abs{position:absolute}
+canvas{position:absolute;left:0;top:0}
+.chrome{position:absolute;left:0;right:0;text-align:center;font-family:Anton;line-height:.95;letter-spacing:2px}
+.chrome .ex{position:absolute;left:0;right:0;color:#2a2d33}
+.chrome .fc{position:relative;background:linear-gradient(180deg,#ffffff 0%,#dfe3ea 28%,#8c939e 48%,#f4f6fa 52%,#aab0ba 72%,#eef1f5 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:1.2px rgba(40,44,52,.9)}
+.info{font-family:Mont;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.85),0 0 2px rgba(0,0,0,.9)}
+#panel{left:0;top:1062px;width:720px;height:218px}
+#panelTxt{left:0;top:1062px;width:720px;height:218px;text-align:center}
+</style></head>
+<body><div id="v">
+  <canvas id="bg" width="720" height="1280"></canvas>
+  <div id="ghost" class="abs" style="left:0;top:470px;width:720px;text-align:center;font-family:Arch;font-size:250px;line-height:1;color:rgba(255,255,255,.92);letter-spacing:-6px">04.12</div>
+  <div id="title" class="abs" style="left:0;top:0;width:720px;height:1280px"></div>
+  <div id="girlsWrap" class="abs" style="left:0;top:0;width:720px;height:1280px">
+    <img id="girls" src="girls.png" class="abs" style="transform-origin:0 0">
+  </div>
+  <canvas id="fx" width="720" height="1280"></canvas>
+  <img id="logo" src="logo.png" class="abs" style="left:190px;top:30px;width:340px">
+  <div id="date" class="abs info" style="left:30px;top:640px">
+    <div style="font-family:Arch;font-size:84px;line-height:.9;letter-spacing:-2px">04</div>
+    <div style="display:flex;align-items:center;gap:10px;margin-top:6px">
+      <div style="width:34px;height:40px;background:linear-gradient(135deg,#f5d77a,#9c7a1e)"></div>
+      <div style="font-weight:800;font-size:24px;line-height:1">DES<br>2026</div>
+    </div>
+  </div>
+  <div id="res" class="abs info" style="right:26px;top:640px;text-align:right">
+    <div style="font-weight:900;font-size:21px;letter-spacing:1px;color:#f5d77a">RESIDENT DJ :</div>
+    <div style="font-weight:800;font-size:27px;line-height:1.12;margin-top:4px">OCHIE<br>ADJE<br>SHITA EVELYN</div>
+  </div>
+  <img id="sank" class="abs" style="left:80px;top:700px;width:560px;height:481px">
+  <svg id="panel" class="abs" viewBox="0 0 720 218">
+    <defs>
+      <linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2f3a" stop-opacity=".93"/><stop offset="1" stop-color="#0d0f14" stop-opacity=".97"/></linearGradient>
+      <linearGradient id="mg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9dde4"/><stop offset=".45" stop-color="#6c727d"/><stop offset=".55" stop-color="#b9bec7"/><stop offset="1" stop-color="#3b3f47"/></linearGradient>
+      <linearGradient id="gl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9c7a1e" stop-opacity="0"/><stop offset=".5" stop-color="#f5d77a"/><stop offset="1" stop-color="#9c7a1e" stop-opacity="0"/></linearGradient>
+    </defs>
+    <path d="M0 30 L250 30 L280 4 L440 4 L470 30 L720 30 L720 218 L0 218Z" fill="url(#pg)" stroke="url(#mg)" stroke-width="3"/>
+    <path d="M40 46 L680 46" stroke="url(#gl)" stroke-width="1.5"/>
+    <path d="M0 14 L22 14 L40 30 L40 200 L22 218 L0 218Z" fill="url(#mg)" opacity=".9"/>
+    <path d="M720 14 L698 14 L680 30 L680 200 L698 218 L720 218Z" fill="url(#mg)" opacity=".9"/>
+  </svg>
+  <div id="panelTxt" class="abs info">
+    <div style="position:absolute;top:60px;width:100%;font-family:Arch;font-size:24px;letter-spacing:1.5px;background:linear-gradient(180deg,#fff2c2,#e2b84a 55%,#9c7a1e);-webkit-background-clip:text;color:transparent;text-shadow:none">INFINITE SIGNATURE LOUNGE &amp; KTV</div>
+    <div style="position:absolute;top:98px;width:100%;font-weight:600;font-size:14.5px;letter-spacing:.4px;line-height:1.35">EXT LOBBY GIANT CAKUNG (UJUNG MENTENG BISNIS CENTER)<br>JAKARTA TIMUR</div>
+    <div style="position:absolute;top:150px;width:100%;font-weight:600;font-size:13px;letter-spacing:1px;color:#cfd3da">MORE INFO &amp; RSVP :</div>
+    <div style="position:absolute;top:170px;width:100%;font-weight:800;font-size:22px;letter-spacing:.5px">0878-6482-9147 <span style="color:#f5d77a">|</span> 0813-8748-0731</div>
+  </div>
+  <div id="rsvp" class="abs" style="left:0;top:0;width:720px;height:1280px;perspective:900px"></div>
+  <canvas id="top" width="720" height="1280"></canvas>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const W=720,H=1280,FPS=30,DUR=29.5;
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const eo=t=>1-Math.pow(1-cl(t),3);
+const eio=t=>{t=cl(t);return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2};
+const back=t=>{t=cl(t);const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const FLASH=[4.5,8.8,15.6,22.3];
+
+function chromeText(lines,sizes,depth){
+  return lines.map((l,i)=>{
+    let sh=[];for(let d=1;d<=depth;d++)sh.push(`0 ${d}px 0 ${d<depth?'#5d626b':'#111'}`);
+    sh.push(`0 ${depth+6}px 14px rgba(0,0,0,.75)`);
+    return `<div class="chrome" style="position:relative;font-size:${sizes[i]}px"><div class="ex" style="text-shadow:${sh.join(',')}">${l}</div><div class="fc">${l}</div></div>`}).join('');
+}
+// title
+$('title').innerHTML=`<div id="titleIn" class="abs" style="left:0;width:720px;top:0;transform-origin:360px 0">${chromeText(['FRIDAY NIGHT','PARTY'],[118,150],9)}</div>`;
+// rsvp
+function rsvpBlock(id,num){
+  const parts=num.split('-');
+  return `<div id="${id}" class="abs" style="left:0;top:330px;width:720px;transform-style:preserve-3d">`+
+   parts.map((p,i)=>`<div class="row" style="transform-origin:50% 50%;">${chromeText([p],[205],12)}</div>`).join('')+`</div>`;
+}
+$('rsvp').innerHTML=`<div id="rsvpHead" class="abs" style="left:0;top:175px;width:720px">${chromeText(['RSVP'],[140],10)}</div>`+rsvpBlock('n1','0878-6482-9147')+rsvpBlock('n2','0813-8748-0731')+
+ `<div id="rsvpFoot" class="abs info" style="left:0;top:1135px;width:720px;text-align:center"><div style="font-family:Arch;font-size:26px;letter-spacing:1.5px;color:#f5d77a">INFINITE SIGNATURE</div><div style="font-weight:700;font-size:16px;letter-spacing:3px;margin-top:4px">LOUNGE &amp; KTV · JAKARTA TIMUR</div></div>`;
+
+// ---------- background generation ----------
+const bg=$('bg').getContext('2d'),fx=$('fx').getContext('2d'),tp=$('top').getContext('2d');
+const R=rng(7);
+const smoke=[...Array(26)].map(()=>({x:R()*W,y:R()*H,r:150+R()*320,vx:(R()-.5)*14,vy:-4-R()*10,a:.05+R()*.1}));
+const shards=[...Array(46)].map(()=>{const n=3+(R()*2|0);return{x:R()*W,y:200+R()*1100,s:12+R()*70,rot:R()*6.28,vr:(R()-.5)*1.4,vx:(R()-.5)*40,vy:(R()-.5)*30,pts:[...Array(n)].map(()=>[R()-.5,R()-.5]),b:.35+R()*.6,z:R()}});
+const flares=[...Array(14)].map(()=>({x:R()*W,y:500+R()*700,s:20+R()*60,ph:R()*6.28,f:1+R()*4}));
+const snow=[...Array(90)].map(()=>({x:R()*W,y:R()*H,s:.8+R()*2.2,v:20+R()*50,d:R()*6.28}));
+// metallic hex grid pattern (static) for main bg
+const hex=document.createElement('canvas');hex.width=W;hex.height=H;{const h=hex.getContext('2d');h.strokeStyle='rgba(200,210,225,.07)';h.lineWidth=1.2;const r=46;for(let y=-r;y<H+r;y+=r*1.5)for(let x=-r;x<W+r;x+=r*1.732){const ox=((y/(r*1.5))|0)%2?r*.866:0;h.beginPath();for(let k=0;k<6;k++){const a=Math.PI/3*k+Math.PI/6;h.lineTo(x+ox+r*Math.cos(a),y+r*Math.sin(a))}h.closePath();h.stroke()}}
+// noise tiles
+const noise=[...Array(6)].map((_,i)=>{const c=document.createElement('canvas');c.width=360;c.height=640;const g=c.getContext('2d');const d=g.createImageData(360,640);const r=rng(100+i);for(let k=0;k<d.data.length;k+=4){const v=r()*255;d.data[k]=d.data[k+1]=d.data[k+2]=v;d.data[k+3]=14}g.putImageData(d,0,0);return c});
+
+function drawBG(t,mode){ // mode: 'dark','main','red','rsvp'
+  const g=bg;
+  let base={dark:['#07080b','#15171d'],main:['#1b1e25','#3a3f49'],red:['#2a0303','#6e0c06'],rsvp:['#2c3038','#7b828e']}[mode];
+  const lg=g.createLinearGradient(0,0,0,H);lg.addColorStop(0,base[1]);lg.addColorStop(.55,base[0]);lg.addColorStop(1,base[1]);
+  g.globalCompositeOperation='source-over';g.globalAlpha=1;g.fillStyle=lg;g.fillRect(0,0,W,H);
+  // smoke
+  for(const s of smoke){const x=(s.x+s.vx*t+W*2)%(W+400)-200,y=(s.y+s.vy*t+H*3)%(H+400)-200;
+    const rg=g.createRadialGradient(x,y,0,x,y,s.r);const col=mode==='red'?'255,90,60':'220,228,240';
+    const k=mode==='dark'?.6:mode==='rsvp'?1.6:1;rg.addColorStop(0,`rgba(${col},${s.a*k})`);rg.addColorStop(1,`rgba(${col},0)`);g.fillStyle=rg;g.fillRect(x-s.r,y-s.r,s.r*2,s.r*2)}
+  if(mode!=='red'){g.globalAlpha=mode==='dark'?.5:1;g.drawImage(hex,0,0);g.globalAlpha=1}
+  // top light beam
+  const bm=g.createRadialGradient(360,-80,10,360,-80,mode==='red'?700:620);bm.addColorStop(0,mode==='red'?'rgba(255,120,80,.55)':'rgba(255,255,255,.45)');bm.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=bm;g.fillRect(0,0,W,H);
+  // flares
+  g.globalCompositeOperation='lighter';
+  for(const f of flares){const a=(.5+.5*Math.sin(t*f.f+f.ph));const rr=f.s*(.6+a*.8);const rg=g.createRadialGradient(f.x,f.y,0,f.x,f.y,rr);const c=mode==='red'?'255,170,120':'255,255,255';rg.addColorStop(0,`rgba(${c},${.55*a})`);rg.addColorStop(1,`rgba(${c},0)`);g.fillStyle=rg;g.fillRect(f.x-rr,f.y-rr,rr*2,rr*2)}
+  g.globalCompositeOperation='source-over';
+  // shards
+  for(const s of shards){const x=s.x+s.vx*t,y=s.y+s.vy*t;g.save();g.translate(x,y);g.rotate(s.rot+s.vr*t);g.beginPath();s.pts.forEach((p,i)=>i?g.lineTo(p[0]*s.s,p[1]*s.s):g.moveTo(p[0]*s.s,p[1]*s.s));g.closePath();
+    const sg=g.createLinearGradient(-s.s/2,-s.s/2,s.s/2,s.s/2);const b=s.b*(mode==='dark'?.8:1);const tint=mode==='red'?[255,200,190]:[235,240,250];sg.addColorStop(0,`rgba(${tint},${b})`.replace(/\[|\]/g,''));sg.addColorStop(1,`rgba(60,64,72,${b*.6})`);g.fillStyle=sg;g.fill();g.strokeStyle=`rgba(255,255,255,${b*.7})`;g.lineWidth=1;g.stroke();g.restore()}
+  // vignette
+  const vg=g.createRadialGradient(360,640,300,360,640,900);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.75)');g.fillStyle=vg;g.fillRect(0,0,W,H);
+}
+
+// close-up definitions: orig image coords (1307x2000)
+const CU=[{cx:300,cy:760,w:560,t0:10.0},{cx:650,cy:790,w:560,t0:11.4},{cx:1040,cy:770,w:560,t0:12.8},{cx:653,cy:1000,w:1250,t0:14.2}];
+
+let frameCountSk=601;
+async function render(t){
+  // flash/punch
+  let flash=0;for(const f of FLASH){const d=t-f;if(d>-0.08&&d<0.75)flash=Math.max(flash,d<0?(d+.08)/.08:Math.pow(1-d/.75,1.6))}
+  let punch=1;for(const f of FLASH){const d=t-f;if(d>=0&&d<0.5)punch=Math.max(punch,1+.06*(1-d/.5))}
+  const isRed=t>=10.0&&t<15.6, isRsvp=t>=22.3, isIntro=t<4.5;
+  drawBG(t,isRsvp?'rsvp':isRed?'red':isIntro?'dark':'main');
+  // --- title ---
+  const ti=$('titleIn');
+  const posterOn=!isRsvp&&!isRed;
+  if(isIntro){
+    const k=eo((t-0.3)/1.4); const mv=eio((t-2.5)/1.0);
+    const s=lerp(0.35,1.15,k)*lerp(1,1,mv)+.03*Math.sin(t*3)*(1-mv);
+    const y=lerp(470,170,mv);
+    const fl=t<0.3?0:(t<1.2?(Math.sin(t*90)>-.2?1:.25):1);
+    ti.style.transform=`translateY(${y}px) scale(${lerp(s,1,mv)})`;ti.style.opacity=fl*cl((t-0.3)/0.2);
+    ti.style.filter=`blur(${(1-k)*6}px)`;
+  } else {ti.style.transform=`translateY(170px) scale(${1+.015*Math.sin(t*1.3)})`;ti.style.opacity=posterOn?1:0;ti.style.filter='none'}
+  // ghost numbers
+  $('ghost').style.opacity=posterOn?(isIntro?cl((t-3.0)/.5)*.9:.9):0;
+  $('ghost').style.transform=`scale(${1+.02*Math.sin(t)})`;
+  // --- girls ---
+  const gi=$('girls');
+  if(isRed){
+    const c=CU[CU.findLastIndex(c=>t>=c.t0)];const lt=t-c.t0;
+    const sc=W/c.w*(1+.05*lt);const x=360-c.cx*sc+ (lt*6), y=560-c.cy*sc;
+    gi.style.transform=`translate(${x}px,${y}px) scale(${sc})`;gi.style.width='1307px';
+    gi.style.filter='contrast(1.12) saturate(1.1) drop-shadow(0 0 30px rgba(255,60,30,.55))';$('girlsWrap').style.opacity=1;
+  } else if(!isRsvp){
+    const sc=760/1307*(1+.012*Math.sin(t*1.1));
+    let y=10;if(isIntro)y=lerp(900,10,back((t-2.6)/1.0));
+    gi.style.transform=`translate(-20px,${y}px) scale(${sc})`;gi.style.width='1307px';
+    gi.style.filter='contrast(1.06) drop-shadow(0 12px 30px rgba(0,0,0,.7))';
+    $('girlsWrap').style.opacity=isIntro?cl((t-2.6)/.2):1;
+  } else $('girlsWrap').style.opacity=0;
+  $('girlsWrap').style.transform=`scale(${punch})`;$('girlsWrap').style.transformOrigin='360px 640px';
+  // --- overlays ---
+  const ovIn=isIntro?cl((t-3.5)/.4):1;
+  const ov=isRsvp?0:1;
+  $('logo').style.opacity=isRsvp?0:(isIntro?(t>3.2?(Math.sin(t*70)>0||t>3.7?1:.2):0):1);
+  $('logo').style.transform=`scale(${1+.02*Math.sin(t*2)})`;
+  $('date').style.opacity=ov*ovIn;$('date').style.transform=`translateX(${(1-eo(ovIn))*-120}px)`;
+  $('res').style.opacity=ov*ovIn;$('res').style.transform=`translateX(${(1-eo(ovIn))*120}px)`;
+  const pIn=isIntro?eo((t-3.3)/.6):1;
+  for(const id of['panel','panelTxt']){$(id).style.opacity=ov*pIn;$(id).style.transform=`translateY(${(1-pIn)*220}px)`}
+  // sankai
+  const sk=$('sank');const si=Math.round((t-3.5)*30)+1;
+  if(si>=1&&si<=frameCountSk&&!isRsvp){sk.style.opacity=1;const src='sk/'+String(si).padStart(4,'0')+'.png';if(!sk.src.endsWith(src)){sk.src=src;await sk.decode().catch(()=>{})}}else sk.style.opacity=0;
+  sk.style.filter='drop-shadow(0 8px 18px rgba(0,0,0,.8))';
+  // --- RSVP ---
+  $('rsvp').style.opacity=isRsvp?1:0;
+  if(isRsvp){
+    const lt=t-22.3;
+    $('rsvpHead').style.transform=`scale(${lerp(1.6,1,eo(lt/0.5))})`;$('rsvpHead').style.opacity=cl(lt/.2);
+    const show=(id,tin,tout)=>{const el=$(id);el.style.opacity=(t>=tin&&t<tout+0.5)?1:0;
+      [...el.children].forEach((r,i)=>{const a=eo((t-tin-i*.12)/.5);const b=eio((t-tout-i*.08)/.4);
+        r.style.transform=`rotateX(${(1-a)*-100+b*100}deg) translateZ(${(1-a)*-200}px)`;r.style.opacity=cl(a*3)*(1-cl(b*1.5))})};
+    show('n1',22.45,25.75);show('n2',26.1,40);
+    $('rsvpFoot').style.opacity=cl((lt-.4)/.4);
+  }
+  // --- fx: snow + grain + flash ---
+  fx.clearRect(0,0,W,H);fx.fillStyle='rgba(255,255,255,.85)';
+  for(const s of snow){const y=(s.y+s.v*t)%H,x=s.x+Math.sin(t+s.d)*12;fx.beginPath();fx.arc(x,y,s.s,0,6.28);fx.fill()}
+  tp.clearRect(0,0,W,H);
+  tp.drawImage(noise[Math.floor(t*30)%6],0,0,W,H);
+  const end=cl((t-28.9)/0.6);
+  if(flash>0){tp.fillStyle=`rgba(255,255,255,${flash*.92})`;tp.fillRect(0,0,W,H)}
+  if(end>0){tp.fillStyle=`rgba(0,0,0,${end})`;tp.fillRect(0,0,W,H)}
+  // intro fade-in
+  if(t<0.25){tp.fillStyle=`rgba(0,0,0,${1-t/.25})`;tp.fillRect(0,0,W,H)}
+  // camera punch on whole stage
+  $('v').style.transform='';
+}
+window.render=render;window.DUR=DUR;
+window.ready=Promise.all([document.fonts.ready,...[...document.images].map(i=>i.decode().catch(()=>{}))]);
+</script></body></html>
