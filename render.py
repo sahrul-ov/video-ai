@@ -214,6 +214,34 @@ GROUP = [
     (rim(fit_h(T_DJ, 1260)), 540, 760, 0.16),
 ]
 
+# Logo nama talent dari nama_talent.png (dipotong dgn margin agar glow/ujung tulisan tidak terpotong)
+_nm = Image.open(f"{FOOT}/nama_talent.png").convert("RGBA")
+
+
+def _cut(box, pad=24):
+    x0, y0, x1, y1 = box
+    piece = _nm.crop((max(0, x0 - pad), max(0, y0 - pad), min(_nm.width, x1 + pad), min(_nm.height, y1 + pad)))
+    bb = piece.getchannel("A").point(lambda v: 255 if v > 2 else 0).getbbox()
+    piece = piece.crop(bb)
+    out = Image.new("RGBA", (piece.width + 16, piece.height + 16), (0, 0, 0, 0))
+    out.alpha_composite(piece, (8, 8))
+    return out
+
+
+def fit_box(im, mw, mh):
+    return scaled(im, min(mw / im.width, mh / im.height))
+
+
+NAMES = {  # Sitha Evellyn = blonde, DJ Gee = DJ, Ochie = rambut hitam
+    "blonde": _cut((536, 214, 1209, 457)),
+    "dj": _cut((488, 746, 1251, 1127)),
+    "raven": _cut((491, 1419, 1234, 1838)),
+}
+NAME_SINGLE = {k: fit_box(v, 640, 270) for k, v in NAMES.items()}
+NAME_GROUP = {k: fit_box(v, 265, 160) for k, v in NAMES.items()}
+NAME_Y = 1375          # di atas kotak info, di bawah tanggal (seperti referensi)
+GROUP_NAMES = [("raven", 225), ("dj", 540), ("blonde", 855)]   # sesuai posisi orangnya
+
 rs = Image.open(f"{FOOT}/Tangkapan Layar.png").convert("RGB")
 arr = np.asarray(rs).astype(np.float32)
 alpha = np.clip((arr.max(axis=2) - 8) * 20, 0, 255).astype(np.uint8)
@@ -386,7 +414,7 @@ def scene_title(t, f):
         s = 1.25
         tw = TITLE_BIG.width * s
         travel = tw - W + 80
-        c = layer_xform(bg_frame(f, 0.15), bz, bfx, 0.5, 0, 0, 1.0, fill_edges=True)
+        c = layer_xform(bg_frame(f, 0.15), bz, bfx, 0.32, 0, 0, 1.0, fill_edges=True)  # kiri-atas -> kanan-atas
         paste(c, TITLE_BIG, (tw / 2 - 40) - travel * p, H // 2 - 80, s)
         c.alpha_composite(snow_layer(t, travel * p))
         ry = 10 - 16 * p
@@ -394,7 +422,7 @@ def scene_title(t, f):
         p = e_back(prog(t, 6.05, 6.5), 1.2)
         q = e_out(prog(t, 6.05, 6.5))
         bz, bfx = 1.55 + (1.23 - 1.55) * q, 0.67 + (0.5 - 0.67) * q
-        c = layer_xform(bg_frame(f, 0.15), bz, bfx, 0.5, 0, 0, 1.0, fill_edges=True)
+        c = layer_xform(bg_frame(f, 0.15), bz, bfx, 0.32 + 0.18 * q, 0, 0, 1.0, fill_edges=True)
         s = 2.5 + (1.0 - 2.5) * p
         x0 = W / 2 - (TITLE_BIG.width * 1.25 / 2 - W / 2 - 40)
         y0, y1 = H // 2 - 80, TITLE_Y + TITLE.height // 2
@@ -421,7 +449,12 @@ def flyer_cam(t, t0, t1, d):
 
 def scene_single(t, f, key, t0, t1, d, first=False):
     cam = flyer_cam(t, t0, t1, d)
-    c = compose(t, f, [SINGLE[key] + (0.0,)], t0, first, cam)
+    def names(fr):
+        p = e_back(prog(t, t0 + 0.45, t0 + 0.95), 1.8)
+        a = prog(t, t0 + 0.45, t0 + 0.6)
+        im = shine(NAME_SINGLE[key], prog(t, t0 + 0.95, t0 + 1.6))
+        paste(fr, im, W // 2, NAME_Y + 6 * math.sin((t - t0) * 2.5), (0.4 + 0.6 * p), a=a)
+    c = compose(t, f, [SINGLE[key] + (0.0,)], t0, first, cam, names)
     return c, dict(ry=cam["ry"], rx=cam["rx"], persp_over=1.1, leak=0.22)
 
 
@@ -442,10 +475,19 @@ def pan_at(t):
     return PAN_KEYS[-1][1:]
 
 
+def group_names(t, t0):
+    def draw(fr):
+        for i, (k, x) in enumerate(GROUP_NAMES):
+            p = e_back(prog(t, t0 + 0.3 + 0.1 * i, t0 + 0.75 + 0.1 * i), 1.8)
+            a = prog(t, t0 + 0.3 + 0.1 * i, t0 + 0.45 + 0.1 * i)
+            paste(fr, shine(NAME_GROUP[k], prog(t, t0 + 0.8, t0 + 1.4)), x, NAME_Y + 60, 0.4 + 0.6 * p, a=a)
+    return draw
+
+
 def scene_pan(t, f):
     z, fx, fy = pan_at(t)
     ox = 50 * math.sin((t - 14.4) * 1.6)
-    c = compose(t, f, GROUP, 0, False, dict(z=z, fx=fx, fy=fy, ox=ox))
+    c = compose(t, f, GROUP, 0, False, dict(z=z, fx=fx, fy=fy, ox=ox), group_names(t, -10))
     return c, dict(ry=4 * math.sin((t - 14.4) * 1.6), rx=1.5 * math.cos(t * 1.3), persp_over=1.1, leak=0.18,
                    blur=max(0, 1 - (t - 14.4) / 0.35) * 18)
 
@@ -453,7 +495,7 @@ def scene_pan(t, f):
 def scene_group(t, f):
     u = e_expo(prog(t, 18.4, 19.0))
     cam = dict(z=1.18 - 0.18 * u + 0.03 * prog(t, 18.4, 19.6), ox=-120 * (1 - u))
-    c = compose(t, f, GROUP, 18.4, False, cam)
+    c = compose(t, f, GROUP, 18.4, False, cam, group_names(t, 18.4))
     return c, dict(ry=-9 * (1 - u), rx=1.2 * math.sin(t * 2), persp_over=1.1, leak=0.22)
 
 
