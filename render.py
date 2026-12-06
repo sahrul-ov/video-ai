@@ -19,6 +19,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 FOOT, AUDIO, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 FONT_RSVP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "RussoOne-Regular.woff")
+FONT_INFO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "Montserrat-ExtraBold.woff")
+PERFORMER = "QUEEN"   # pengganti tulisan "MARIPOSA" di kotak Special Performance
 W, H, FPS = 1080, 1920, 30
 DUR = 21.25
 NF = int(DUR * FPS)
@@ -240,8 +242,44 @@ def chrome_text(txt, size):
 print("load assets...")
 
 
+def patch_performer(im):
+    """Ganti tulisan MARIPOSA di layer info (koordinat kanvas 4K) dengan PERFORMER."""
+    x0, y0, x1, y1 = 480, 3079, 1000, 3131          # kotak tulisan MARIPOSA
+    arr = np.asarray(im).astype(np.float32)
+    reg = arr[y0 - 8:y1 + 9, x0 - 8:x1 + 9]
+    # hapus huruf: isi tiap kolom dgn interpolasi vertikal warna merah di atas & bawahnya
+    top, bot = reg[0:3].mean(axis=0), reg[-3:].mean(axis=0)
+    k = np.linspace(0, 1, reg.shape[0], dtype=np.float32)[:, None, None]
+    fillv = top * (1 - k) + bot * k
+    white = (reg[..., :3].min(axis=2) > 120)
+    mask = np.asarray(Image.fromarray((white * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(7))
+                      .filter(ImageFilter.GaussianBlur(1.5))).astype(np.float32)[..., None] / 255
+    reg[:] = reg * (1 - mask) + fillv * mask
+    arr[y0 - 8:y1 + 9, x0 - 8:x1 + 9] = reg
+    out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGBA")
+    # tulis teks baru: tinggi huruf & kelebaran disamakan dgn MARIPOSA asli
+    cap = y1 - y0
+    size = 100
+    f = ImageFont.truetype(FONT_INFO, size)
+    eh = f.getbbox("E")[3] - f.getbbox("E")[1]
+    size = int(size * cap / eh)
+    f = ImageFont.truetype(FONT_INFO, size)
+    wide = (x1 - x0) / f.getlength("MARIPOSA")
+    l, t_, r, b = f.getbbox(PERFORMER)
+    txt = Image.new("L", (r - l + 20, b - t_ + 20), 0)
+    ImageDraw.Draw(txt).text((10 - l, 10 - t_), PERFORMER, font=f, fill=255)
+    txt = txt.resize((int(txt.width * wide), txt.height), Image.LANCZOS)
+    layer = Image.new("RGBA", txt.size, (255, 255, 255, 0))
+    layer.putalpha(txt)
+    et = f.getbbox("E")[1] - t_   # selisih atas huruf E terhadap bbox teks
+    out.alpha_composite(layer, (int((x0 + x1) / 2 - txt.width / 2), int(y0 - 10 - et)))
+    return out
+
+
 def layer_piece(name):
     im = load(name)
+    if name == "Tema Natal - 10.PNG":
+        im = patch_performer(im)
     a = im.getchannel("A").point(lambda p: 255 if p > 12 else 0)
     bb = a.getbbox()
     return im.crop(bb), (bb[0] / 2, bb[1] / 2)
