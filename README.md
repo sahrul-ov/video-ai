@@ -13,11 +13,11 @@ Struktur folder proyek video AI:
 
 ## Proyek: Saturday Night Party
 
-Video: `Hasil/Saturday_Night_Party.mp4` (1080x1920, 20 detik, musik dari `Footage/Saturday/musik_23dtk.mov`).
+Video: `Hasil/Saturday_Night_Party.mp4` (1080x1920, 33 detik, musik dari `Footage/Saturday/musik_baru_7-40.wav` = lagu baru detik 7-40).
 Bahan khusus ada di `Footage/Saturday/`.
 
 ```
-VARIANT=saturday python3 render.py Footage Footage/Saturday/musik_23dtk.mov Hasil/Saturday_Night_Party.mp4
+VARIANT=saturday python3 render.py Footage Footage/Saturday/musik_baru_7-40.wav Hasil/Saturday_Night_Party.mp4
 ```
 
 ## Proyek: Ladies Night Party

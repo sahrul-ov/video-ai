@@ -38,8 +38,8 @@ VARIANTS = {
                      face_zoom=False,   # (opsional) zoom wajah di tiap flyer satu-satu
                      pan_style="faces_date_address",   # bertiga: wajah satu per satu -> tanggal -> alamat kiri->kanan
                      deco="Saturday/dekor.png", bg="Saturday/background.mp4", patch_info=False,
-                     T=dict(title=5.11, s1=6.52, s2=8.38, s3=10.26, pan=12.14, group=16.35, rsvp=17.76,
-                            dur=20.0)),
+                     T=dict(title=5.30, s1=7.95, s2=11.48, s3=15.01, pan=18.54, group=26.49, rsvp=28.26,
+                            dur=33.0)),
 }
 VAR = VARIANTS[os.environ.get("VARIANT", "ladies")]
 T = VAR["T"]
@@ -879,15 +879,18 @@ if VAR.get("pan_style") == "faces_date_address":
     _dcx, _dcy = (DATE_POS[0] + DATE.width / 2) / W, (DATE_POS[1] + DATE.height / 2) / H
     _ay = min((INFO_POS[1] + 0.62 * INFO.height) / H, 1 - 0.5 / 1.75 - 0.004)   # jangan lewat bawah flyer
     P0, P1 = T["pan"], T["group"]
-    _b = (P1 - P0) / 9   # satu langkah per ketukan
+    _ay15 = min((INFO_POS[1] + 0.62 * INFO.height) / H, 1 - 0.5 / 1.5 - 0.004)
+    _b = (P1 - P0) / 18   # 18 ketukan
     GF = {"blonde": (0.26, 0.37), "dj": (0.49, 0.41), "raven": (0.74, 0.35)}   # wajah di flyer bertiga
-    PAN_KEYS = [  # wajah Sitha -> DJ Gee -> Ochie -> tanggal -> alamat kiri -> alamat kanan -> lepas
-        (P0, 2.0) + GF["blonde"], (P0 + _b, 2.15) + GF["blonde"],
-        (P0 + 2 * _b, 2.0) + GF["dj"], (P0 + 3 * _b, 2.15) + GF["dj"],
-        (P0 + 4 * _b, 2.0) + GF["raven"], (P0 + 5 * _b, 2.15) + GF["raven"],
-        (P0 + 6 * _b, 1.9, _dcx, _dcy),
-        (P0 + 7 * _b, 1.75, 0.27, _ay),
-        (P0 + 8 * _b, 1.75, 0.73, _ay),
+    _d = 0.012   # wajah: kamera tetap melayang pelan (tak berhenti total) -> lebih halus
+    PAN_KEYS = [  # wajah Sitha -> DJ Gee -> Ochie -> tanggal -> alamat kiri -> (pelan) alamat kanan -> lepas
+        (P0, 2.0, GF["blonde"][0] - _d, GF["blonde"][1]), (P0 + 1.5 * _b, 2.12, GF["blonde"][0] + _d, GF["blonde"][1]),
+        (P0 + 3 * _b, 2.0, GF["dj"][0] - _d, GF["dj"][1]), (P0 + 4.5 * _b, 2.12, GF["dj"][0] + _d, GF["dj"][1]),
+        (P0 + 6 * _b, 2.0, GF["raven"][0] - _d, GF["raven"][1]), (P0 + 7.5 * _b, 2.12, GF["raven"][0] + _d, GF["raven"][1]),
+        (P0 + 9 * _b, 1.9, _dcx + _d, _dcy), (P0 + 10 * _b, 1.95, _dcx - _d, _dcy),
+        (P0 + 11.5 * _b, 1.5, 0.335, _ay15),
+        (P0 + 13 * _b, 1.5, 0.36, _ay15),    # tahan di alamat supaya terbaca
+        (P0 + 16 * _b, 1.5, 0.665, _ay15),   # lalu geser pelan ke kanan (nomor RSVP)
         (P1, 1.00, 0.50, 0.50),
     ]
 
@@ -919,7 +922,9 @@ def _pan_spline(t):
 
 def pan_at(t):
     if VAR.get("pan_style") == "faces_date_address":
-        return _pan_spline(t)
+        # rata-rata waktu (motion smoothing) -> akselerasi kamera lebih lembut
+        ks = [_pan_spline(t + d) for d in np.linspace(-0.22, 0.22, 9)]
+        return tuple(sum(k[i] for k in ks) / len(ks) for i in range(3))
     for (ta, za, xa, ya), (tb, zb, xb, yb) in zip(PAN_KEYS, PAN_KEYS[1:]):
         if ta <= t <= tb:
             p = e_inout(prog(t, ta, tb))
