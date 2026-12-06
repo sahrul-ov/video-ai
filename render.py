@@ -33,12 +33,12 @@ VARIANTS = {
                    T=dict(title=5.0, s1=6.5, s2=8.23, s3=11.5, pan=14.4, group=18.4, rsvp=19.6, dur=21.25)),
     "saturday": dict(title="Saturday/judul.png", date="Saturday/tanggal.png",
                      info="Saturday/info.png",
-                     date_box=("SATURDAY", "26 DESEMBER 2026"),   # kotak tanggal hijau-emas (gaya flyer referensi)
+                     date_box=("SATURDAY", "26-12-2026"),   # kotak tanggal hijau-emas (gaya flyer referensi)
                      info_ui=True,      # kotak bawah dibuat ulang hijau-emas
-                     face_zoom=True,    # tiap talent: zoom halus dari wajah + parallax 3D
-                     pan_style="date_address",   # zoom detail: tanggal -> alamat kiri ke kanan
+                     face_zoom=False,   # (opsional) zoom wajah di tiap flyer satu-satu
+                     pan_style="faces_date_address",   # bertiga: wajah satu per satu -> tanggal -> alamat kiri->kanan
                      deco="Saturday/dekor.png", bg="Saturday/background.mp4", patch_info=False,
-                     T=dict(title=5.11, s1=6.52, s2=8.85, s3=11.22, pan=13.56, group=16.35, rsvp=17.76,
+                     T=dict(title=5.11, s1=6.52, s2=8.38, s3=10.26, pan=12.14, group=16.35, rsvp=17.76,
                             dur=20.0)),
 }
 VAR = VARIANTS[os.environ.get("VARIANT", "ladies")]
@@ -715,7 +715,7 @@ def compose(t, f, talents, t0, intro, cam, front_extra=None):
 
     # 1) background (paling jauh)
     out = layer_xform(bg_frame(f, 0.08), z, fx, fy, ox, oy, 0.5, overscan=1.06, fill_edges=True)
-    out = bokeh_bg(out, clamp((z - 1.05) / 0.6), t)   # efek bokeh saat zoom
+    out = bokeh_bg(out, max(clamp((z - 1.05) / 0.6), cam.get("bokeh", 0)), t)   # efek bokeh saat zoom
 
     # 2) judul + logo kecil (di BELAKANG orang)
     tl = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -723,6 +723,8 @@ def compose(t, f, talents, t0, intro, cam, front_extra=None):
     paste(tl, shine(TITLE, prog(t, t0 + 0.25, t0 + 1.0)), W // 2, TITLE_Y + TITLE.height // 2, ts)
     pl = e_out(prog(t, t0 + 0.1, t0 + 0.5)) if intro else 1
     paste(tl, LOGO_SMALL, W // 2, 40 + LOGO_SMALL.height // 2 - (1 - pl) * 80, a=pl)
+    if cam.get("dof"):   # depth of field: judul di belakang orang ikut sedikit buram
+        tl = tl.filter(ImageFilter.GaussianBlur(3.5 * cam["dof"]))
     out.alpha_composite(layer_xform(tl, z, fx, fy, ox, oy, 0.95))
 
     # 3) talent (di depan judul). Kanvas lebih tinggi dari frame -> potongan badan bawah tak pernah terlihat
@@ -873,20 +875,51 @@ PAN_KEYS = [  # (waktu, zoom, fx, fy)
 ]
 
 
-if VAR.get("pan_style") == "date_address":
+if VAR.get("pan_style") == "faces_date_address":
     _dcx, _dcy = (DATE_POS[0] + DATE.width / 2) / W, (DATE_POS[1] + DATE.height / 2) / H
     _ay = min((INFO_POS[1] + 0.62 * INFO.height) / H, 1 - 0.5 / 1.75 - 0.004)   # jangan lewat bawah flyer
     P0, P1 = T["pan"], T["group"]
-    PAN_KEYS = [  # tanggal -> alamat kiri -> alamat kanan -> lepas
-        (P0, 2.0, _dcx, _dcy),
-        (P0 + 0.85, 1.85, _dcx + 0.03, _dcy),
-        (P0 + 1.25, 1.75, 0.27, _ay),
-        (P0 + 2.35, 1.75, 0.73, _ay),
+    _b = (P1 - P0) / 9   # satu langkah per ketukan
+    GF = {"blonde": (0.26, 0.37), "dj": (0.49, 0.41), "raven": (0.74, 0.35)}   # wajah di flyer bertiga
+    PAN_KEYS = [  # wajah Sitha -> DJ Gee -> Ochie -> tanggal -> alamat kiri -> alamat kanan -> lepas
+        (P0, 2.0) + GF["blonde"], (P0 + _b, 2.15) + GF["blonde"],
+        (P0 + 2 * _b, 2.0) + GF["dj"], (P0 + 3 * _b, 2.15) + GF["dj"],
+        (P0 + 4 * _b, 2.0) + GF["raven"], (P0 + 5 * _b, 2.15) + GF["raven"],
+        (P0 + 6 * _b, 1.9, _dcx, _dcy),
+        (P0 + 7 * _b, 1.75, 0.27, _ay),
+        (P0 + 8 * _b, 1.75, 0.73, _ay),
         (P1, 1.00, 0.50, 0.50),
     ]
 
 
+def _pan_spline(t):
+    """Catmull-Rom (Hermite) lewat semua key -> kamera mengalir terus, tak berhenti-berhenti."""
+    K = PAN_KEYS
+    if t <= K[0][0]:
+        return K[0][1:]
+    if t >= K[-1][0]:
+        return K[-1][1:]
+    i = max(j for j in range(len(K) - 1) if K[j][0] <= t)
+    t0, t1 = K[i][0], K[i + 1][0]
+    u = (t - t0) / (t1 - t0)
+    h00, h10, h01, h11 = 2*u**3 - 3*u**2 + 1, u**3 - 2*u**2 + u, -2*u**3 + 3*u**2, u**3 - u**2
+    out = []
+    for c in range(1, 4):
+        def tan(j):   # tangen monoton (Fritsch-Carlson): halus tanpa kebablasan / bolak-balik
+            if j == 0 or j == len(K) - 1:
+                return 0.0   # mulai & akhir pelan
+            d0 = (K[j][c] - K[j - 1][c]) / (K[j][0] - K[j - 1][0])
+            d1 = (K[j + 1][c] - K[j][c]) / (K[j + 1][0] - K[j][0])
+            if d0 * d1 <= 0:
+                return 0.0
+            return 2 / (1 / d0 + 1 / d1)
+        out.append(h00 * K[i][c] + h10 * (t1 - t0) * tan(i) + h01 * K[i + 1][c] + h11 * (t1 - t0) * tan(i + 1))
+    return tuple(out)
+
+
 def pan_at(t):
+    if VAR.get("pan_style") == "faces_date_address":
+        return _pan_spline(t)
     for (ta, za, xa, ya), (tb, zb, xb, yb) in zip(PAN_KEYS, PAN_KEYS[1:]):
         if ta <= t <= tb:
             p = e_inout(prog(t, ta, tb))
@@ -905,6 +938,18 @@ def group_names(t, t0):
 
 def scene_pan(t, f):
     z, fx, fy = pan_at(t)
+    if VAR.get("pan_style") == "faces_date_address":
+        # kecepatan kamera -> kemiringan 3D searah gerak + parallax + bokeh makin kuat saat bergerak
+        z2, fx2, fy2 = pan_at(t + 0.04)
+        vx, vy = (fx2 - fx) / 0.04, (fy2 - fy) / 0.04
+        sp = min(1.0, math.hypot(vx, vy) / 0.5)
+        ox = -260 * vx * z / 2
+        oy = -160 * vy * z / 2
+        cam = dict(z=z, fx=fx, fy=fy, ox=ox, oy=oy, deco_pin=False, bokeh=1.0 + 0.6 * sp, dof=0.5 + 0.8 * sp)
+        c = compose(t, f, GROUP, 0, False, cam, group_names(t, -10))
+        return c, dict(ry=max(-8, min(8, -11 * vx)) + 1.2 * math.sin((t - T["pan"]) * 1.6),
+                       rx=max(-6, min(6, 9 * vy)) + 0.6 * math.cos(t * 1.3), leak=0.18,
+                       blur=max(0, 1 - (t - T["pan"]) / 0.35) * 18)
     ox = 50 * math.sin((t - T["pan"]) * 1.6)
     c = compose(t, f, GROUP, 0, False, dict(z=z, fx=fx, fy=fy, ox=ox, deco_pin=not VAR.get("pan_style")),
                 group_names(t, -10))
