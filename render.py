@@ -21,6 +21,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 FOOT, AUDIO, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 FONT_RSVP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "RussoOne-Regular.woff")
 FONT_INFO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "Montserrat-ExtraBold.woff")
+FONT_BOLD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "Montserrat-Bold.woff")
+FONT_MED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "Montserrat-Medium.woff")
 PERFORMER = "QUEEN"   # pengganti tulisan "MARIPOSA" di kotak Special Performance
 W, H, FPS = 1080, 1920, 30
 
@@ -31,7 +33,10 @@ VARIANTS = {
                    T=dict(title=5.0, s1=6.5, s2=8.23, s3=11.5, pan=14.4, group=18.4, rsvp=19.6, dur=21.25)),
     "saturday": dict(title="Saturday/judul.png", date="Saturday/tanggal.png",
                      info="Saturday/info.png",
-                     date_box=("SATURDAY", "26 DESEMBER"),   # kotak tanggal hijau-emas (gaya flyer referensi)
+                     date_box=("SATURDAY", "26 DESEMBER 2026"),   # kotak tanggal hijau-emas (gaya flyer referensi)
+                     info_ui=True,      # kotak bawah dibuat ulang hijau-emas
+                     face_zoom=True,    # tiap talent: zoom halus dari wajah + parallax 3D
+                     pan_style="date_address",   # zoom detail: tanggal -> alamat kiri ke kanan
                      deco="Saturday/dekor.png", bg="Saturday/background.mp4", patch_info=False,
                      T=dict(title=5.11, s1=6.52, s2=8.85, s3=11.22, pan=13.56, group=16.35, rsvp=17.76,
                             dur=20.0)),
@@ -348,6 +353,86 @@ def make_date_box(day, date):
     return scaled(out, 1 / k)
 
 
+def _text(d, xy, text, font, fill=(255, 255, 255, 255), stretch=1.0, canvas=None, shadow=True):
+    """Tulis teks (opsional dilebarkan horizontal). Kembalikan lebar teks."""
+    l, t_, r, b = font.getbbox(text)
+    tw, th = r - l, b - t_
+    if stretch == 1.0:
+        if shadow:
+            d.text((xy[0] - l + 2, xy[1] - t_ + 2), text, font=font, fill=(0, 25, 8, 160))
+        d.text((xy[0] - l, xy[1] - t_), text, font=font, fill=fill)
+        return tw
+    m = Image.new("L", (tw + 8, th + 8), 0)
+    ImageDraw.Draw(m).text((4 - l, 4 - t_), text, font=font, fill=255)
+    m = m.resize((int(m.width * stretch), m.height), Image.LANCZOS)
+    lay = Image.new("RGBA", m.size, fill[:3] + (0,))
+    lay.putalpha(m)
+    if shadow:
+        sh = Image.new("RGBA", m.size, (0, 25, 8, 0))
+        sh.putalpha(m.point(lambda v: int(v * 0.6)))
+        canvas.alpha_composite(sh, (int(xy[0]) - 2, int(xy[1]) - 2))
+    canvas.alpha_composite(lay, (int(xy[0]) - 4, int(xy[1]) - 4))
+    return int(tw * stretch)
+
+
+def _icons():
+    """Ikon Instagram & TikTok (putih) diambil dari layer info asli."""
+    im = np.asarray(load("Saturday/info.png")).astype(np.int32)
+    reg = im[2815:2965, 1065:1206]
+    a = np.clip((reg[..., :3].min(axis=2) - 150) * 3, 0, 255) * (reg[..., 3] / 255)
+    out = np.zeros(reg.shape, np.uint8)
+    out[..., :3] = 255
+    out[..., 3] = a.astype(np.uint8)
+    return trim(Image.fromarray(out, "RGBA"))
+
+
+def make_info_ui():
+    """Kotak bawah gaya flyer referensi: hijau tua + bingkai emas. Hasil: (gambar, posisi) di skala layar."""
+    k = 2
+    Wc, Hc = W * k, 330 * k
+    c = Image.new("RGBA", (Wc, Hc), (0, 0, 0, 0))
+    d = ImageDraw.Draw(c)
+    x0, x1, gapx = 26 * k, (W - 26) * k, 22 * k
+    # baris 1: special performance | sosial media
+    r1y, r1h = 10 * k, 74 * k
+    wA = int((x1 - x0 - gapx) * 0.46)
+    boxA, pA = gold_green_box(wA, r1h, 12 * k, k)
+    boxB, pB = gold_green_box(x1 - x0 - gapx - wA, r1h, 12 * k, k)
+    c.alpha_composite(boxA, (x0 - pA, r1y - pA))
+    c.alpha_composite(boxB, (x0 + wA + gapx - pB, r1y - pB))
+    f_lab = ImageFont.truetype(FONT_BOLD, 15 * k)
+    f_val = ImageFont.truetype(FONT_INFO, 30 * k)
+    _text(d, (x0 + 22 * k, r1y + 12 * k), "SPECIAL PERFORMANCE :", f_lab)
+    _text(d, (x0 + 22 * k, r1y + 34 * k), PERFORMER, f_val, stretch=1.12, canvas=c)
+    ic = _icons()
+    ic = scaled(ic, (34 * k) / ic.height)
+    bx = x0 + wA + gapx + 20 * k
+    c.alpha_composite(ic, (bx, r1y + (r1h - ic.height) // 2))
+    f_soc = ImageFont.truetype(FONT_MED, 24 * k)
+    _text(d, (bx + ic.width + 14 * k, r1y + (r1h - 18 * k) // 2), "@INFINITESIGNATURELOUNG", f_soc)
+    # baris 2: kotak alamat besar
+    r2y, r2h = r1y + r1h + 16 * k, 170 * k
+    boxC, pC = gold_green_box(x1 - x0, r2h, 16 * k, k)
+    c.alpha_composite(boxC, (x0 - pC, r2y - pC))
+    f_name = ImageFont.truetype(FONT_INFO, 34 * k)
+    f_addr = ImageFont.truetype(FONT_MED, 19 * k)
+    lx = x0 + 30 * k
+    _text(d, (lx, r2y + 30 * k), "INFINITE SIGNATURE", f_name, stretch=1.12, canvas=c)
+    _text(d, (lx, r2y + 88 * k), "EXT LOBBY GIANT CAKUNG (UJUNG MENTENG", f_addr)
+    _text(d, (lx, r2y + 116 * k), "BISNIS CENTER) JAKARTA TIMUR", f_addr)
+    dvx = x0 + int((x1 - x0) * 0.655)
+    for i in range(3 * k):   # garis pembatas emas
+        d.line((dvx + i, r2y + 30 * k, dvx + i, r2y + r2h - 30 * k), fill=(225, 185, 90, 255 - i * 40))
+    f_more = ImageFont.truetype(FONT_MED, 17 * k)
+    f_ph = ImageFont.truetype(FONT_INFO, 31 * k)
+    rx = dvx + 26 * k
+    rw = x1 - 24 * k - rx
+    for txt_, f_, yy in (("MORE INFO & RSVP", f_more, 30), ("0813-8748-0731", f_ph, 62), ("0813-1121-3053", f_ph, 108)):
+        tw = f_.getlength(txt_)
+        _text(d, (rx + (rw - tw) / 2, r2y + yy * k), txt_, f_)
+    return scaled(c, 1 / k), (0, 1490)
+
+
 # ================================================================ assets
 print("load assets...")
 
@@ -409,6 +494,8 @@ if VAR.get("date_box"):
     DATE_POS = (14, 1005)
 INFO, INFO_POS, _ls = layer_piece(VAR["info"], VAR["patch_info"])
 INFO = scaled(INFO, _ls)
+if VAR.get("info_ui"):
+    INFO, INFO_POS = make_info_ui()
 DECO, DECO_POS, _ls = layer_piece(VAR["deco"])   # kado + gumpalan salju = layer paling depan
 DECO = scaled(DECO, _ls * 1.15)
 DECO_POS = ((W - DECO.width) / 2, H - DECO.height + 20)
@@ -664,7 +751,7 @@ def compose(t, f, talents, t0, intro, cam, front_extra=None):
     # 5) kado & gumpalan salju — layer paling depan
     dk = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     pd = e_out(prog(t, t0 + 0.05, t0 + 0.55)) if intro else 1
-    paste(dk, DECO, DECO_POS[0], DECO_POS[1] + (1 - pd) * 320, a=pd, anchor="tl")
+    paste(dk, DECO, DECO_POS[0], DECO_POS[1] + (1 - pd) * 320, a=pd * cam.get("deco_a", 1.0), anchor="tl")
     out.alpha_composite(layer_xform(dk, z, fx, fy, ox, oy, 1.12, fill_edges=True))  # selalu menempel di bawah
 
     # 6) partikel salju
@@ -738,7 +825,34 @@ def flyer_cam(t, t0, t1, d):
     )
 
 
+FACE = {"blonde": (0.49, 0.31), "dj": (0.50, 0.30), "raven": (0.50, 0.29)}   # posisi wajah di flyer
+
+
+def face_cam(t, t0, t1, d, key):
+    """Mulai close-up wajah, zoom-out halus dgn parallax 3D (layer bergerak beda kedalaman)."""
+    u = e_inout(prog(t, t0, t0 + 1.5))
+    dd = prog(t, t0, t1)
+    w = e_in(prog(t, t1 - 0.18, t1))
+    fxf, fyf = FACE[key]
+    return dict(
+        z=1.0 + 0.8 * (1 - u) + 0.015 * dd + 0.03 * w,
+        fx=fxf + (0.5 - fxf) * u, fy=fyf + (0.5 - fyf) * u,
+        ox=d * (60 * (1 - u) - 25 * (dd - 0.5)) - d * 150 * w,
+        ry=d * (8 * (1 - u) - 2 * (dd - 0.5)) - d * 6 * w,
+        rx=-3 * (1 - u) + 0.8 * math.sin((t - t0) * 1.7),
+    )
+
+
 def scene_single(t, f, key, t0, t1, d, first=False):
+    if VAR.get("face_zoom"):
+        cam = face_cam(t, t0, t1, d, key)
+        def names(fr):
+            p = e_back(prog(t, t0 + 0.45, t0 + 0.95), 1.8)
+            a = prog(t, t0 + 0.45, t0 + 0.6)
+            im = shine(NAME_SINGLE[key], prog(t, t0 + 0.95, t0 + 1.6))
+            paste(fr, im, W // 2, NAME_Y + 6 * math.sin((t - t0) * 2.5), (0.4 + 0.6 * p), a=a)
+        c = compose(t, f, [SINGLE[key] + (-1.0,)], t0, first, cam, names)
+        return c, dict(ry=cam["ry"], rx=cam["rx"], leak=0.22)
     cam = flyer_cam(t, t0, t1, d)
     def names(fr):
         p = e_back(prog(t, t0 + 0.45, t0 + 0.95), 1.8)
@@ -757,6 +871,19 @@ PAN_KEYS = [  # (waktu, zoom, fx, fy)
     (T["pan"] + 3 * _pd, 1.40, 0.50, 0.72),
     (T["group"], 1.00, 0.50, 0.50),
 ]
+
+
+if VAR.get("pan_style") == "date_address":
+    _dcx, _dcy = (DATE_POS[0] + DATE.width / 2) / W, (DATE_POS[1] + DATE.height / 2) / H
+    _ay = (INFO_POS[1] + 0.62 * INFO.height) / H
+    P0, P1 = T["pan"], T["group"]
+    PAN_KEYS = [  # tanggal -> alamat kiri -> alamat kanan -> lepas
+        (P0, 2.0, _dcx, _dcy),
+        (P0 + 0.85, 1.85, _dcx + 0.03, _dcy),
+        (P0 + 1.25, 1.75, 0.27, _ay),
+        (P0 + 2.35, 1.75, 0.73, _ay),
+        (P1, 1.00, 0.50, 0.50),
+    ]
 
 
 def pan_at(t):
@@ -779,7 +906,8 @@ def group_names(t, t0):
 def scene_pan(t, f):
     z, fx, fy = pan_at(t)
     ox = 50 * math.sin((t - T["pan"]) * 1.6)
-    c = compose(t, f, GROUP, 0, False, dict(z=z, fx=fx, fy=fy, ox=ox), group_names(t, -10))
+    c = compose(t, f, GROUP, 0, False, dict(z=z, fx=fx, fy=fy, ox=ox, deco_a=1 - clamp((z - 1.1) / 0.3)),
+                group_names(t, -10))
     return c, dict(ry=2.5 * math.sin((t - T["pan"]) * 1.6), rx=0.8 * math.cos(t * 1.3), leak=0.18,
                    blur=max(0, 1 - (t - T["pan"]) / 0.35) * 18)
 
