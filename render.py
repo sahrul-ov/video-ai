@@ -35,7 +35,8 @@ VARIANTS = {
                      info="Saturday/info.png",
                      date_box=("SATURDAY", "26-12-2026"),   # kotak tanggal hijau-emas (gaya flyer referensi)
                      info_ui=True,      # kotak bawah dibuat ulang hijau-emas
-                     intro_beat=(0.882, 0.4415),   # (ketukan pertama, jarak ketukan) lagu -> logo intro berputar sesuai tempo
+                     intro_beat=(0.882, 0.4415),
+                     intro_logo_video="Saturday/logo_depan.mp4",   # logo depan = video animasi 3D dari user   # (ketukan pertama, jarak ketukan) lagu -> logo intro berputar sesuai tempo
                      intro_grade=True,  # filter tema Natal (hijau-emas + salju) di footage intro
                      face_zoom=False,   # (opsional) zoom wajah di tiap flyer satu-satu
                      pan_style="faces_date_address",   # bertiga: wajah satu per satu -> tanggal -> alamat kiri->kanan
@@ -604,6 +605,25 @@ print("decode background & intro...")
 BG = decode(f"{FOOT}/{VAR['bg']}")
 BG_SEQ = list(range(len(BG))) + list(range(len(BG) - 2, 0, -1))   # loop ping-pong
 INTRO = decode(f"{FOOT}/intro_klub.mov", ("-t", str(T["title"])))
+LOGO_VID = None
+if VAR.get("intro_logo_video"):
+    _lw, _lh = 1152, 648   # 1920x1080 diperkecil 0.6 (logo ~830 px lebar)
+    _raw = subprocess.run(["ffmpeg", "-v", "error", "-i", f"{FOOT}/{VAR['intro_logo_video']}", "-vf",
+                           f"fps={FPS},scale={_lw}:{_lh}:flags=bicubic", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                          capture_output=True, check=True).stdout
+    LOGO_VID = np.frombuffer(_raw, np.uint8).reshape(-1, _lh, _lw, 3)
+
+
+def logo_vid_frame(i):
+    """Frame video logo -> RGBA: latar gelap ungu dibuang (luma key), plus bayangan lembut."""
+    rgb = LOGO_VID[min(i, len(LOGO_VID) - 1)].astype(np.float32)
+    al = np.clip((rgb.max(axis=2) - 40) / 45, 0, 1)
+    im = Image.fromarray(np.dstack([rgb, al * 255]).astype(np.uint8), "RGBA")
+    sh = Image.fromarray((al * 170).astype(np.uint8)).filter(ImageFilter.GaussianBlur(14))
+    out = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    out.putalpha(sh)
+    out.alpha_composite(im)
+    return out
 
 
 def bg_frame(f, dark=0.0):
@@ -802,6 +822,11 @@ def scene_intro_clip(t, f):
         c = xmas_grade(INTRO[min(f, len(INTRO) - 1)], t)
     else:
         c = Image.fromarray(INTRO[min(f, len(INTRO) - 1)]).convert("RGBA")
+    if LOGO_VID is not None:
+        lg = logo_vid_frame(f)
+        a = 1 - prog(t, T["title"] - 0.25, T["title"])   # pudar sebelum judul masuk
+        paste(c, lg, W // 2, int(H * 0.47), 1.0, a=a)
+        return c, {}
     if VAR.get("intro_beat"):
         b0, bp = VAR["intro_beat"]
         end = T["title"]
