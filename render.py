@@ -356,7 +356,7 @@ def compose(t, f, talents, t0, intro, cam, front_extra=None):
     dk = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     pd = e_out(prog(t, t0 + 0.05, t0 + 0.55)) if intro else 1
     paste(dk, DECO, DECO_POS[0], DECO_POS[1] + (1 - pd) * 320, a=pd, anchor="tl")
-    out.alpha_composite(layer_xform(dk, z, fx, fy, ox, oy, 1.35))
+    out.alpha_composite(layer_xform(dk, z, fx, fy, ox, oy, 1.35, fill_edges=True))  # selalu menempel di bawah
 
     # 5) partikel salju
     out.alpha_composite(layer_xform(snow_layer(t, ox), z, fx, fy, ox, oy, 1.6))
@@ -429,7 +429,7 @@ PAN_KEYS = [  # (waktu, zoom, fx, fy)
     (14.40, 2.30, 0.30, 0.32),
     (15.40, 2.10, 0.72, 0.45),
     (16.40, 2.00, 0.24, 0.60),
-    (17.40, 1.70, 0.50, 0.86),
+    (17.40, 1.55, 0.50, 0.80),
     (18.40, 1.00, 0.50, 0.50),
 ]
 
