@@ -8,15 +8,17 @@ Susunan layer flyer (belakang -> depan), masing-masing punya kedalaman untuk kam
   background video  ->  talent  ->  judul/info/tanggal/logo  ->  kado & salju (Tema Natal - 11)  ->  partikel salju
 """
 import math
+import os
 import random
 import subprocess
 import sys
 from multiprocessing import Pool
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 FOOT, AUDIO, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
+FONT_RSVP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "RussoOne-Regular.woff")
 W, H, FPS = 1080, 1920, 30
 DUR = 21.25
 NF = int(DUR * FPS)
@@ -172,6 +174,68 @@ def rotate3d(img, ry=0.0, rx=0.0, overscan=1.0):
     return img.transform((W, H), Image.PERSPECTIVE, persp_coeffs(pts, src), Image.BILINEAR)
 
 
+def card3d(im, ry=0.0, rx=0.0, persp=1.8):
+    """Putar 1 elemen (logo/teks) seperti kartu 3D dua sisi. Hasil: kanvas lebih besar, tengahnya = tengah elemen."""
+    w, h = im.size
+    pad = int(max(w, h) * 0.3)
+    out = Image.new("RGBA", (w + 2 * pad, h + 2 * pad), (0, 0, 0, 0))
+    a, b = math.radians(ry), math.radians(rx)
+    if abs(math.cos(a)) < 0.03 or abs(math.cos(b)) < 0.03:
+        return out
+    src_im = im.transpose(Image.FLIP_LEFT_RIGHT) if math.cos(a) < 0 else im   # sisi belakang tetap terbaca
+    if math.cos(b) < 0:
+        src_im = src_im.transpose(Image.FLIP_TOP_BOTTOM)
+    out.paste(src_im, (pad, pad))
+    D = persp * max(w, h)
+    cx, cy = out.width / 2, out.height / 2
+    pts = []
+    for X, Y in ((-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)):
+        x1, z1 = X * math.cos(a), X * math.sin(a)
+        y2, z2 = Y * math.cos(b) - z1 * math.sin(b), Y * math.sin(b) + z1 * math.cos(b)
+        k = D / (D + z2)
+        pts.append((cx + x1 * k, cy + y2 * k))
+    src = [(pad, pad), (pad + w, pad), (pad + w, pad + h), (pad, pad + h)]
+    return out.transform(out.size, Image.PERSPECTIVE, persp_coeffs(pts, src), Image.BILINEAR)
+
+
+def chrome_text(txt, size):
+    """Teks gaya chrome: isi gradasi perak, outline merah, glow & bayangan."""
+    font = ImageFont.truetype(FONT_RSVP, size)
+    sw = max(3, size // 18)
+    l, t_, r, b = font.getbbox(txt, stroke_width=sw)
+    pad = 30
+    w, h = r - l + pad * 2, b - t_ + pad * 2
+    fill_m = Image.new("L", (w, h), 0)
+    strk_m = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(fill_m).text((pad - l, pad - t_), txt, font=font, fill=255)
+    ImageDraw.Draw(strk_m).text((pad - l, pad - t_), txt, font=font, fill=255, stroke_width=sw, stroke_fill=255)
+    yy = np.linspace(0, 1, h, dtype=np.float32)
+    g0, g1 = (pad - 4) / h, (h - pad + 4) / h
+    u = np.clip((yy - g0) / (g1 - g0), 0, 1)
+    lum = np.interp(u, [0, 0.42, 0.5, 0.62, 1.0], [255, 236, 140, 118, 245])
+    fill = np.zeros((h, w, 4), np.uint8)
+    fill[..., 0] = lum[:, None]
+    fill[..., 1] = (lum * 0.97)[:, None]
+    fill[..., 2] = np.minimum(255, lum * 1.02)[:, None]
+    fill[..., 3] = np.asarray(fill_m)
+    red = np.interp(u, [0, 1], [255, 150])
+    strk = np.zeros((h, w, 4), np.uint8)
+    strk[..., 0] = red[:, None]
+    strk[..., 1] = (red * 0.15)[:, None]
+    strk[..., 2] = (red * 0.25)[:, None]
+    strk[..., 3] = np.asarray(strk_m)
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    sh = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    sh.putalpha(strk_m.filter(ImageFilter.GaussianBlur(6)).point(lambda v: int(v * 0.8)))
+    out.alpha_composite(sh, (0, 0))
+    glow = Image.new("RGBA", (w, h), (255, 30, 60, 0))
+    glow.putalpha(strk_m.filter(ImageFilter.GaussianBlur(12)).point(lambda v: int(v * 0.7)))
+    out.alpha_composite(glow)
+    out.alpha_composite(Image.fromarray(strk, "RGBA"))
+    out.alpha_composite(Image.fromarray(fill, "RGBA"))
+    return out
+
+
 # ================================================================ assets
 print("load assets...")
 
@@ -195,6 +259,7 @@ DECO, DECO_POS = layer_piece("Tema Natal - 11.PNG")   # kado + gumpalan salju = 
 DECO = scaled(DECO, 0.5 * 1.15)
 DECO_POS = ((W - DECO.width) / 2, H - DECO.height + 20)
 LOGO_SMALL = scaled(LOGO, 0.32)
+LOGO_INTRO = scaled(LOGO, 0.55)
 TITLE_Y = 115
 
 T_BLONDE = trim(load("B967BCCD.PNG"))
@@ -250,11 +315,31 @@ GROUP_NAMES = [(scaled(_cut((x0, 2240, x1, 2509)), _ROW_S), W / 2 + ((x0 + x1) /
 rs = Image.open(f"{FOOT}/Tangkapan Layar.png").convert("RGB")
 arr = np.asarray(rs).astype(np.float32)
 alpha = np.clip((arr.max(axis=2) - 8) * 20, 0, 255).astype(np.uint8)
-RSVP = trim(Image.fromarray(np.dstack([arr.astype(np.uint8), alpha]), "RGBA"))
-RSVP = scaled(RSVP, 960 / RSVP.width)
-_ra = RSVP.getchannel("A").filter(ImageFilter.GaussianBlur(16)).point(lambda p: min(255, int(p * 1.2)))
-RSVP_GLOW = Image.new("RGBA", RSVP.size, (230, 20, 40, 0))
-RSVP_GLOW.putalpha(_ra)
+_keyed = Image.fromarray(np.dstack([arr.astype(np.uint8), alpha]), "RGBA")
+
+
+def _glow_of(im, r=16, k=1.2, col=(230, 20, 40)):
+    g = Image.new("RGBA", im.size, col + (0,))
+    g.putalpha(im.getchannel("A").filter(ImageFilter.GaussianBlur(r)).point(lambda p: min(255, int(p * k))))
+    out = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    out.alpha_composite(g)
+    out.alpha_composite(im)
+    return out
+
+
+def _pad(im, p=40):
+    o = Image.new("RGBA", (im.width + 2 * p, im.height + 2 * p), (0, 0, 0, 0))
+    o.alpha_composite(im, (p, p))
+    return o
+
+
+# Ending: baris 1 "INFINITE SIGNATURE" & baris 2 "RSVP" dari gambar asli, nomor diketik ulang dgn font Russo One
+RS_HEAD1 = _glow_of(_pad(scaled(trim(_keyed.crop((0, 377, _keyed.width, 525))), 0.86)))
+RS_HEAD2 = _glow_of(_pad(scaled(trim(_keyed.crop((0, 522, _keyed.width, 732))), 0.86)), 20, 1.3)
+RSVP_NUMBERS = ["0878-6482-9147", "0813-8748-0731", "0813-1121-3053", "0812-8579-2938", "0856-9516-8292"]
+_probe = ImageFont.truetype(FONT_RSVP, 100).getlength(RSVP_NUMBERS[0])
+_nsize = int(100 * 820 / _probe)
+RS_NUMS = [chrome_text(n, _nsize) for n in RSVP_NUMBERS]
 
 
 def vignette_mask():
@@ -400,16 +485,23 @@ def compose(t, f, talents, t0, intro, cam, front_extra=None):
 
 
 # ================================================================ scene
-CUTS = [0.33, 0.83, 1.03, 1.83, 2.83, 3.37, 5.0, 6.5, 8.23, 11.5, 14.4, 18.4, 19.6]
+CUTS = [0.33, 0.83, 1.03, 1.83, 2.83, 3.37, 5.0, 6.5, 8.23, 11.5, 14.4, 18.4, 19.6, 20.08]
 FLYER_CUTS = {6.5, 8.23, 11.5, 18.4, 19.6}
 
 
 def scene_intro_clip(t, f):
     c = Image.fromarray(INTRO[min(f, len(INTRO) - 1)]).convert("RGBA")
     if 1.03 <= t < 3.37:
-        p = e_back(prog(t, 1.03, 1.3), 1.8)
-        a = prog(t, 1.03, 1.15) * (1 - prog(t, 3.2, 3.37))
-        paste(c, scaled(LOGO, 0.55), W // 2, int(H * 0.47), 0.6 + 0.4 * p, a=a)
+        # flip 3D bolak-balik: masuk berputar, flip penuh tiap cut (arah bergantian), ayun pelan, keluar flip
+        ry = -180 * (1 - e_out(prog(t, 1.03, 1.45)))
+        ry += 360 * e_inout(prog(t, 1.83, 2.2))
+        ry -= 360 * e_inout(prog(t, 2.83, 3.15))
+        ry += 18 * math.sin((t - 1.03) * 5.0) * (1 - prog(t, 3.15, 3.2))
+        ry += 90 * e_in(prog(t, 3.2, 3.37))
+        rx = 8 * math.sin((t - 1.03) * 3.3)
+        p = e_back(prog(t, 1.03, 1.35), 1.8)
+        a = prog(t, 1.03, 1.12)
+        paste(c, card3d(LOGO_INTRO, ry, rx), W // 2, int(H * 0.47), 0.7 + 0.3 * p, a=a)
     return c, {}
 
 
@@ -509,19 +601,42 @@ def scene_group(t, f):
 
 
 def scene_rsvp(t, f):
-    p = e_expo(prog(t, 19.6, 20.3))
+    """Ending 3 motion: (1) INFINITE SIGNATURE flip 3D turun, (2) RSVP slam, (3) nomor masuk bergantian 3D."""
     c = layer_xform(bg_frame(f, 0.5), 1.0 + 0.05 * prog(t, 19.6, DUR), 0.5, 0.5, 0, 0, 0.5, overscan=1.1,
                     fill_edges=True)
     card = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    s = 0.85 + 0.15 * p + 0.02 * prog(t, 20.3, DUR)
-    paste(card, RSVP_GLOW, W // 2, H // 2 - 40, s, a=clamp(p * 1.5) * (0.75 + 0.25 * math.sin(t * 5)))
-    paste(card, shine(RSVP, prog(t, 20.2, 21.0)), W // 2, H // 2 - 40, s, a=clamp(p * 1.5))
-    card = rotate3d(card, ry=28 * (1 - p), rx=-6 * (1 - p))
+    float_y = 6 * math.sin(t * 2.2)
+
+    # Motion 1: flip 3D dari atas
+    p1 = e_out(prog(t, 19.6, 20.0))
+    if p1 > 0:
+        im = card3d(shine(RS_HEAD1, prog(t, 20.5, 21.0)), rx=-100 * (1 - p1), persp=2.2)
+        paste(card, im, W // 2, 470 - 140 * (1 - p1) + float_y, a=clamp(p1 * 2))
+
+    # Motion 2: RSVP slam (besar -> pas) + getar
+    p2 = prog(t, 19.82, 20.08)
+    if p2 > 0:
+        sc = 3.0 - 2.0 * e_in(p2) if p2 < 1 else 1.0 + 0.04 * math.exp(-(t - 20.08) * 9) * math.cos((t - 20.08) * 40)
+        shake = 14 * math.exp(-(t - 20.08) * 10) * math.sin((t - 20.08) * 70) if t > 20.08 else 0
+        im = shine(RS_HEAD2, prog(t, 20.6, 21.1))
+        paste(card, im, W // 2 + shake, 640 + float_y, sc, a=clamp(p2 * 3))
+
+    # Motion 3: nomor masuk satu per satu dari kiri/kanan dengan putaran 3D
+    for i, im in enumerate(RS_NUMS):
+        ti = 20.05 + 0.1 * i
+        pi = e_back(prog(t, ti, ti + 0.38), 1.4)
+        if pi <= 0:
+            continue
+        d = -1 if i % 2 == 0 else 1
+        im2 = shine(im, prog(t, 20.75 + 0.06 * i, 21.15 + 0.06 * i))
+        im2 = card3d(im2, ry=d * 75 * (1 - pi), persp=2.0)
+        paste(card, im2, W // 2 + d * 650 * (1 - pi), 805 + i * 132 + float_y, a=clamp(prog(t, ti, ti + 0.15)))
+
     c.alpha_composite(card)
     paste(c, LOGO_SMALL, W // 2, 48 + LOGO_SMALL.height // 2)
     paste(c, DECO, DECO_POS[0], DECO_POS[1], anchor="tl")
     c.alpha_composite(snow_layer(t))
-    return c, dict(rx=1.2 * math.sin(t * 1.8), ry=1.5 * math.sin(t * 1.2), persp_over=1.06, leak=0.2)
+    return c, dict(rx=1.0 * math.sin(t * 1.8), ry=1.5 * math.sin(t * 1.2), leak=0.2)
 
 
 def render(f):
@@ -578,12 +693,10 @@ def render(f):
     for ct in (8.23, 11.5):
         if -0.1 <= t - ct < 0.15:
             g = max(g, 0.7)
-    if 19.6 <= t < 20.4:
-        g = max(g, 1.0 - prog(t, 19.6, 20.4))
+    if 19.6 <= t < 19.75:
+        g = max(g, 0.8)
     if 4.93 <= t < 5.12:  # glitch masuk dari intro ke judul (seperti referensi)
         g = max(g, 0.9)
-    if t >= 20.4 and rng.random() < 0.06:
-        g = 0.35
     rgb = glitch(rgb, g, rng)
 
     if t < 0.15:
