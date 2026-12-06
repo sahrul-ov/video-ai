@@ -752,7 +752,7 @@ def compose(t, f, talents, t0, intro, cam, front_extra=None):
     dk = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     pd = e_out(prog(t, t0 + 0.05, t0 + 0.55)) if intro else 1
     paste(dk, DECO, DECO_POS[0], DECO_POS[1] + (1 - pd) * 320, a=pd * cam.get("deco_a", 1.0), anchor="tl")
-    out.alpha_composite(layer_xform(dk, z, fx, fy, ox, oy, 1.12, fill_edges=True))  # selalu menempel di bawah
+    out.alpha_composite(layer_xform(dk, z, fx, fy, ox, oy, 1.12, fill_edges=cam.get("deco_pin", True)))
 
     # 6) partikel salju
     out.alpha_composite(layer_xform(snow_layer(t, ox), z, fx, fy, ox, oy, 1.3))
@@ -875,7 +875,7 @@ PAN_KEYS = [  # (waktu, zoom, fx, fy)
 
 if VAR.get("pan_style") == "date_address":
     _dcx, _dcy = (DATE_POS[0] + DATE.width / 2) / W, (DATE_POS[1] + DATE.height / 2) / H
-    _ay = (INFO_POS[1] + 0.62 * INFO.height) / H
+    _ay = min((INFO_POS[1] + 0.62 * INFO.height) / H, 1 - 0.5 / 1.75 - 0.004)   # jangan lewat bawah flyer
     P0, P1 = T["pan"], T["group"]
     PAN_KEYS = [  # tanggal -> alamat kiri -> alamat kanan -> lepas
         (P0, 2.0, _dcx, _dcy),
@@ -906,7 +906,7 @@ def group_names(t, t0):
 def scene_pan(t, f):
     z, fx, fy = pan_at(t)
     ox = 50 * math.sin((t - T["pan"]) * 1.6)
-    c = compose(t, f, GROUP, 0, False, dict(z=z, fx=fx, fy=fy, ox=ox, deco_a=1 - clamp((z - 1.1) / 0.3)),
+    c = compose(t, f, GROUP, 0, False, dict(z=z, fx=fx, fy=fy, ox=ox, deco_pin=not VAR.get("pan_style")),
                 group_names(t, -10))
     return c, dict(ry=2.5 * math.sin((t - T["pan"]) * 1.6), rx=0.8 * math.cos(t * 1.3), leak=0.18,
                    blur=max(0, 1 - (t - T["pan"]) / 0.35) * 18)
