@@ -184,7 +184,7 @@ def layer_piece(name):
 
 
 TITLE_BIG, _ = layer_piece("Tema Natal - 7.PNG")
-TITLE = scaled(TITLE_BIG, 0.5)
+TITLE = scaled(TITLE_BIG, 0.5 * 1.3)   # judul flyer diperbesar
 LOGO_BIG, _ = layer_piece("Tema Natal - 8.PNG")
 LOGO = scaled(LOGO_BIG, 0.5)
 DATE, DATE_POS = layer_piece("Tema Natal - 9.PNG")
@@ -195,7 +195,7 @@ DECO, DECO_POS = layer_piece("Tema Natal - 11.PNG")   # kado + gumpalan salju = 
 DECO = scaled(DECO, 0.5 * 1.15)
 DECO_POS = ((W - DECO.width) / 2, H - DECO.height + 20)
 LOGO_SMALL = scaled(LOGO, 0.32)
-TITLE_Y = 150
+TITLE_Y = 115
 
 T_BLONDE = trim(load("B967BCCD.PNG"))
 T_DJ = trim(load("8D1E4B04.PNG"))
@@ -204,9 +204,9 @@ T_RAVEN = trim(load("488090C7.PNG"))
 # Ukuran seperti referensi: kepala tepat di bawah judul, badan terpotong oleh kotak info di bawah.
 # (gambar, cx, top)
 SINGLE = {
-    "blonde": (rim(fit_h(T_BLONDE, 2350)), W // 2 + 10, 330),   # Sitha lebih besar/dekat seperti referensi
-    "dj": (rim(fit_h(T_DJ, 1500)), W // 2, 420),
-    "raven": (rim(fit_h(T_RAVEN, 1900)), W // 2, 350),
+    "blonde": (rim(fit_h(T_BLONDE, 2350)), W // 2 + 10, 380),   # Sitha lebih besar/dekat seperti referensi
+    "dj": (rim(fit_h(T_DJ, 1500)), W // 2, 450),
+    "raven": (rim(fit_h(T_RAVEN, 1900)), W // 2, 390),
 }
 GROUP = [
     (rim(fit_h(T_BLONDE, 1700)), 285, 500, 0.00),   # Sitha kiri
@@ -355,10 +355,18 @@ def compose(t, f, talents, t0, intro, cam, front_extra=None):
     ox, oy = cam.get("ox", 0.0), cam.get("oy", 0.0)
 
     # 1) background (paling jauh)
-    out = layer_xform(bg_frame(f, 0.08), z, fx, fy, ox, oy, 0.45, overscan=1.12, fill_edges=True)
+    out = layer_xform(bg_frame(f, 0.08), z, fx, fy, ox, oy, 0.5, overscan=1.06, fill_edges=True)
 
-    # 2) talent
-    mid = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    # 2) judul + logo kecil (di BELAKANG orang)
+    tl = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ts = 1.0 + 0.01 * math.sin(t * 3.1)
+    paste(tl, shine(TITLE, prog(t, t0 + 0.25, t0 + 1.0)), W // 2, TITLE_Y + TITLE.height // 2, ts)
+    pl = e_out(prog(t, t0 + 0.1, t0 + 0.5)) if intro else 1
+    paste(tl, LOGO_SMALL, W // 2, 40 + LOGO_SMALL.height // 2 - (1 - pl) * 80, a=pl)
+    out.alpha_composite(layer_xform(tl, z, fx, fy, ox, oy, 0.95))
+
+    # 3) talent (di depan judul). Kanvas lebih tinggi dari frame -> potongan badan bawah tak pernah terlihat
+    mid = Image.new("RGBA", (W, H + 900), (0, 0, 0, 0))
     for img, cx, top, dl in talents:
         p = e_back(prog(t, t0 + dl, t0 + dl + 0.55), 1.2)
         a = prog(t, t0 + dl, t0 + dl + 0.2)
@@ -367,11 +375,8 @@ def compose(t, f, talents, t0, intro, cam, front_extra=None):
         paste(mid, img, cx, top + (1 - p) * 320 + img.height * (1 - s) * 0.15, s, a=a, anchor="t")
     out.alpha_composite(layer_xform(mid, z, fx, fy, ox, oy, 1.0))
 
-    # 3) elemen UI depan
+    # 4) elemen UI depan: info, tanggal, logo nama
     fr = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ts = 1.0 + 0.012 * math.sin(t * 3.1)
-    title = shine(TITLE, prog(t, t0 + 0.25, t0 + 1.0))
-    paste(fr, title, W // 2, TITLE_Y + TITLE.height // 2, ts)
     pi = e_back(prog(t, t0 + 0.2, t0 + 0.65), 1.1) if intro else 1
     paste(fr, INFO, INFO_POS[0], INFO_POS[1] + (1 - pi) * 420, a=clamp(pi * 2), anchor="tl")
     pdt = e_back(prog(t, t0 + 0.35, t0 + 0.8), 1.6) if intro else 1
@@ -379,20 +384,18 @@ def compose(t, f, talents, t0, intro, cam, front_extra=None):
     date = shine(DATE, prog(t, t0 + 0.6, t0 + 1.2))
     paste(fr, date, DATE_POS[0] - (1 - pdt) * 500 + DATE.width / 2, DATE_POS[1] + DATE.height / 2, pulse,
           a=clamp(pdt * 2))
-    pl = e_out(prog(t, t0 + 0.1, t0 + 0.5)) if intro else 1
-    paste(fr, LOGO_SMALL, W // 2, 48 + LOGO_SMALL.height // 2 - (1 - pl) * 80, a=pl)
     if front_extra:
         front_extra(fr)
-    out.alpha_composite(layer_xform(fr, z, fx, fy, ox, oy, 1.15))
+    out.alpha_composite(layer_xform(fr, z, fx, fy, ox, oy, 1.06))
 
-    # 4) kado & gumpalan salju — layer paling depan
+    # 5) kado & gumpalan salju — layer paling depan
     dk = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     pd = e_out(prog(t, t0 + 0.05, t0 + 0.55)) if intro else 1
     paste(dk, DECO, DECO_POS[0], DECO_POS[1] + (1 - pd) * 320, a=pd, anchor="tl")
-    out.alpha_composite(layer_xform(dk, z, fx, fy, ox, oy, 1.35, fill_edges=True))  # selalu menempel di bawah
+    out.alpha_composite(layer_xform(dk, z, fx, fy, ox, oy, 1.12, fill_edges=True))  # selalu menempel di bawah
 
-    # 5) partikel salju
-    out.alpha_composite(layer_xform(snow_layer(t, ox), z, fx, fy, ox, oy, 1.6))
+    # 6) partikel salju
+    out.alpha_composite(layer_xform(snow_layer(t, ox), z, fx, fy, ox, oy, 1.3))
     return out
 
 
@@ -426,9 +429,10 @@ def scene_title(t, f):
     else:
         p = e_back(prog(t, 6.05, 6.5), 1.2)
         q = e_out(prog(t, 6.05, 6.5))
-        bz, bfx = 1.55 + (1.23 - 1.55) * q, 0.67 + (0.5 - 0.67) * q
+        bz, bfx = 1.55 + (1.04 - 1.55) * q, 0.67 + (0.5 - 0.67) * q
         c = layer_xform(bg_frame(f, 0.15), bz, bfx, 0.32 + 0.18 * q, 0, 0, 1.0, fill_edges=True)
-        s = 2.5 + (1.0 - 2.5) * p
+        s0 = TITLE_BIG.width * 1.25 / TITLE.width
+        s = s0 + (1.0 - s0) * p
         x0 = W / 2 - (TITLE_BIG.width * 1.25 / 2 - W / 2 - 40)
         y0, y1 = H // 2 - 80, TITLE_Y + TITLE.height // 2
         paste(c, TITLE, x0 + (W / 2 - x0) * q, y0 + (y1 - y0) * q, s)
@@ -443,12 +447,12 @@ def flyer_cam(t, t0, t1, d):
     dd = prog(t, t0, t1)
     w = e_in(prog(t, t1 - 0.18, t1))  # whip keluar
     return dict(
-        z=1.22 - 0.22 * u + 0.04 * dd + 0.08 * w,
+        z=1.07 - 0.07 * u + 0.015 * dd + 0.03 * w,
 
-        ox=d * (160 * (1 - u) - 70 * (dd - 0.5)) - d * 260 * w,
-        oy=-40 * (1 - u),
-        ry=d * (11 * (1 - u) - 4 * (dd - 0.5)) - d * 10 * w,
-        rx=1.6 * math.sin((t - t0) * 1.7),
+        ox=d * (90 * (1 - u) - 30 * (dd - 0.5)) - d * 150 * w,
+        oy=-20 * (1 - u),
+        ry=d * (6 * (1 - u) - 2 * (dd - 0.5)) - d * 6 * w,
+        rx=0.8 * math.sin((t - t0) * 1.7),
     )
 
 
@@ -467,7 +471,7 @@ PAN_KEYS = [  # (waktu, zoom, fx, fy)
     (14.40, 2.30, 0.30, 0.32),
     (15.40, 2.10, 0.72, 0.45),
     (16.40, 2.00, 0.24, 0.60),
-    (17.40, 1.55, 0.50, 0.80),
+    (17.40, 1.40, 0.50, 0.72),
     (18.40, 1.00, 0.50, 0.50),
 ]
 
@@ -493,15 +497,15 @@ def scene_pan(t, f):
     z, fx, fy = pan_at(t)
     ox = 50 * math.sin((t - 14.4) * 1.6)
     c = compose(t, f, GROUP, 0, False, dict(z=z, fx=fx, fy=fy, ox=ox), group_names(t, -10))
-    return c, dict(ry=4 * math.sin((t - 14.4) * 1.6), rx=1.5 * math.cos(t * 1.3), persp_over=1.1, leak=0.18,
+    return c, dict(ry=2.5 * math.sin((t - 14.4) * 1.6), rx=0.8 * math.cos(t * 1.3), leak=0.18,
                    blur=max(0, 1 - (t - 14.4) / 0.35) * 18)
 
 
 def scene_group(t, f):
     u = e_expo(prog(t, 18.4, 19.0))
-    cam = dict(z=1.18 - 0.18 * u + 0.03 * prog(t, 18.4, 19.6), ox=-120 * (1 - u))
+    cam = dict(z=1.07 - 0.07 * u + 0.015 * prog(t, 18.4, 19.6), ox=-70 * (1 - u))
     c = compose(t, f, GROUP, 18.4, False, cam, group_names(t, 18.4))
-    return c, dict(ry=-9 * (1 - u), rx=1.2 * math.sin(t * 2), persp_over=1.1, leak=0.22)
+    return c, dict(ry=-5 * (1 - u), rx=0.8 * math.sin(t * 2), leak=0.22)
 
 
 def scene_rsvp(t, f):
