@@ -35,6 +35,8 @@ VARIANTS = {
                      info="Saturday/info.png",
                      date_box=("SATURDAY", "26-12-2026"),   # kotak tanggal hijau-emas (gaya flyer referensi)
                      info_ui=True,      # kotak bawah dibuat ulang hijau-emas
+                     intro_beat=(0.882, 0.4415),   # (ketukan pertama, jarak ketukan) lagu -> logo intro berputar sesuai tempo
+                     intro_grade=True,  # filter tema Natal (hijau-emas + salju) di footage intro
                      face_zoom=False,   # (opsional) zoom wajah di tiap flyer satu-satu
                      pan_style="faces_date_address",   # bertiga: wajah satu per satu -> tanggal -> alamat kiri->kanan
                      deco="Saturday/dekor.png", bg="Saturday/background.mp4", patch_info=False,
@@ -768,8 +770,64 @@ FLYER_CUTS = {T["s1"], T["s2"], T["s3"], T["group"], T["rsvp"]}
 T_LAND = T["s1"] - 0.45   # judul mulai mendarat ke posisi flyer
 
 
+LOGO_INTRO_HI = scaled(LOGO_BIG, 0.62)   # sumber besar supaya tajam saat logo masih besar
+
+
+def xmas_grade(rgb, t):
+    """Filter tema Natal: bayangan hijau zamrud, highlight emas hangat, kontras + glow lembut + vignette."""
+    a = rgb.astype(np.float32) / 255
+    lum = a @ np.array([0.299, 0.587, 0.114], np.float32)
+    L = np.clip((lum - 0.5) * 1.15 + 0.5, 0, 1)[..., None]    # kontras
+    # warna lampu ungu/pink diredam, diganti gradasi tema: hijau zamrud (gelap) -> emas hangat (terang)
+    tone = (np.array([0.0, 0.24, 0.13], np.float32) * (1 - L) ** 1.6
+            + np.array([1.05, 0.82, 0.45], np.float32) * L ** 1.1)
+    m = np.maximum(0, (a[..., 0] + a[..., 2]) / 2 - a[..., 1])[..., None]   # kadar ungu/magenta
+    orig = a.copy()
+    orig[..., 0:1] -= 0.45 * m; orig[..., 2:3] -= 0.7 * m; orig[..., 1:2] += 0.15 * m   # ungu -> lebih netral/hijau
+    orig = np.clip((orig - 0.5) * 1.15 + 0.5, 0, 1)
+    a = tone * 0.5 + orig * 0.5
+    a = np.clip(a, 0, 1) * 255
+    glow = np.asarray(Image.fromarray(np.clip((a - 170) * 1.5, 0, 255).astype(np.uint8)).resize(
+        (W // 4, H // 4), Image.BILINEAR).filter(ImageFilter.GaussianBlur(10)).resize((W, H), Image.BILINEAR),
+        np.float32) * np.array([1.0, 0.82, 0.45], np.float32)
+    a = 255 - (255 - a) * (255 - glow * 0.45) / 255            # screen: bloom emas
+    a = a * VIG[..., :3] if VIG.ndim == 3 else a * VIG[..., None]
+    im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).convert("RGBA")
+    im.alpha_composite(snow_layer(t))
+    return im
+
+
 def scene_intro_clip(t, f):
-    c = Image.fromarray(INTRO[min(f, len(INTRO) - 1)]).convert("RGBA")
+    if VAR.get("intro_grade"):
+        c = xmas_grade(INTRO[min(f, len(INTRO) - 1)], t)
+    else:
+        c = Image.fromarray(INTRO[min(f, len(INTRO) - 1)]).convert("RGBA")
+    if VAR.get("intro_beat"):
+        b0, bp = VAR["intro_beat"]
+        end = T["title"]
+        if t >= b0:
+            k = (t - b0) / bp                    # posisi ketukan
+            n_last = (end - b0) / bp             # ketukan saat judul masuk
+            # besar -> tengah: menyusut mulus mengikuti ketukan
+            gz = e_inout(clamp(k / (n_last - 2)))
+            sc = 2.3 - 1.3 * gz
+            # tiap ketukan: flip 180 derajat cepat (dorongan di ketukan), arah bolak-balik per 2 ketukan
+            kb = int(k)
+            fr = clamp((k - kb) / 0.55)
+            ry = 180 * kb + 180 * e_inout(fr)
+            ry = ry if (kb // 2) % 2 == 0 else -ry
+            ry += 6 * math.sin(t * 4)
+            rx = 7 * math.sin(t * 2.6)
+            bump = 0.07 * (1 - e_out(clamp((k - kb) / 0.4)))     # denyut di setiap ketukan
+            y = H * (0.40 + 0.10 * gz)           # bergerak ke tengah layar
+            a = clamp((t - b0) / 0.15)
+            if t > end - 0.35:                   # keluar: zoom ke kamera + fade
+                q = e_in(prog(t, end - 0.35, end))
+                sc *= 1 + 2.5 * q
+                a *= 1 - q
+            s_hi = LOGO_INTRO.width / LOGO_INTRO_HI.width
+            paste(c, card3d(LOGO_INTRO_HI, ry, rx), W // 2, int(y), sc * (1 + bump) * s_hi, a=a)
+        return c, {}
     if 1.03 <= t < 3.37:
         # flip 3D bolak-balik: masuk berputar, flip penuh tiap cut (arah bergantian), ayun pelan, keluar flip
         ry = -180 * (1 - e_out(prog(t, 1.03, 1.45)))
