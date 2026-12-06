@@ -780,17 +780,17 @@ def xmas_grade(rgb, t):
     L = np.clip((lum - 0.5) * 1.15 + 0.5, 0, 1)[..., None]    # kontras
     # warna lampu ungu/pink diredam, diganti gradasi tema: hijau zamrud (gelap) -> emas hangat (terang)
     tone = (np.array([0.0, 0.24, 0.13], np.float32) * (1 - L) ** 1.6
-            + np.array([1.05, 0.82, 0.45], np.float32) * L ** 1.1)
+            + np.array([0.70, 1.02, 0.78], np.float32) * L ** 1.1)   # terang: hijau muda (tanpa emas)
     m = np.maximum(0, (a[..., 0] + a[..., 2]) / 2 - a[..., 1])[..., None]   # kadar ungu/magenta
     orig = a.copy()
-    orig[..., 0:1] -= 0.45 * m; orig[..., 2:3] -= 0.7 * m; orig[..., 1:2] += 0.15 * m   # ungu -> lebih netral/hijau
+    orig[..., 0:1] -= 0.6 * m; orig[..., 2:3] -= 0.8 * m; orig[..., 1:2] += 0.3 * m   # ungu -> lebih netral/hijau
     orig = np.clip((orig - 0.5) * 1.15 + 0.5, 0, 1)
-    a = tone * 0.5 + orig * 0.5
+    a = tone * 0.6 + orig * 0.4
     a = np.clip(a, 0, 1) * 255
     glow = np.asarray(Image.fromarray(np.clip((a - 170) * 1.5, 0, 255).astype(np.uint8)).resize(
         (W // 4, H // 4), Image.BILINEAR).filter(ImageFilter.GaussianBlur(10)).resize((W, H), Image.BILINEAR),
-        np.float32) * np.array([1.0, 0.82, 0.45], np.float32)
-    a = 255 - (255 - a) * (255 - glow * 0.45) / 255            # screen: bloom emas
+        np.float32) * np.array([0.55, 1.0, 0.65], np.float32)
+    a = 255 - (255 - a) * (255 - glow * 0.45) / 255            # screen: bloom hijau
     a = a * VIG[..., :3] if VIG.ndim == 3 else a * VIG[..., None]
     im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).convert("RGBA")
     im.alpha_composite(snow_layer(t))
