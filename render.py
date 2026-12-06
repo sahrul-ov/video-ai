@@ -36,7 +36,12 @@ VARIANTS = {
                      date_box=("SATURDAY", "26-12-2026"),   # kotak tanggal hijau-emas (gaya flyer referensi)
                      info_ui=True,      # kotak bawah dibuat ulang hijau-emas
                      intro_beat=(0.882, 0.4415),
-                     intro_logo_video="Saturday/logo_depan.mp4",   # logo depan = video animasi 3D dari user   # (ketukan pertama, jarak ketukan) lagu -> logo intro berputar sesuai tempo
+                     intro_logo_video="Saturday/logo_depan.mp4",   # logo depan = video animasi 3D dari user
+                     # time-remap video logo -> momen penting jatuh di ketukan: (detik video, detik logo)
+                     # 0.20 = logo muncul (kilatan), 1.75/3.97 = logo menyamping saat berputar, 2.65/4.60 = menghadap depan
+                     logo_map=[(0.68, 0.0), (0.882, 0.20), (1.765, 0.77), (2.207, 1.75), (2.648, 2.65),
+                               (3.531, 2.97), (3.972, 3.97), (4.414, 4.60), (5.30, 5.0)],
+                     sfx=True,          # efek suara transisi (whoosh/impact/riser/chime) disintesis   # (ketukan pertama, jarak ketukan) lagu -> logo intro berputar sesuai tempo
                      intro_grade=True,  # filter tema Natal (hijau-emas + salju) di footage intro
                      face_zoom=False,   # (opsional) zoom wajah di tiap flyer satu-satu
                      pan_style="faces_date_address",   # bertiga: wajah satu per satu -> tanggal -> alamat kiri->kanan
@@ -823,7 +828,11 @@ def scene_intro_clip(t, f):
     else:
         c = Image.fromarray(INTRO[min(f, len(INTRO) - 1)]).convert("RGBA")
     if LOGO_VID is not None:
-        lg = logo_vid_frame(f)
+        lm = VAR.get("logo_map")
+        if lm and t < lm[0][0]:
+            return c, {}
+        lt = float(np.interp(t, [m[0] for m in lm], [m[1] for m in lm])) if lm else t
+        lg = logo_vid_frame(int(round(lt * FPS)))
         a = 1 - prog(t, T["title"] - 0.25, T["title"])   # pudar sebelum judul masuk
         paste(c, lg, W // 2, int(H * 0.47), 1.0, a=a)
         return c, {}
@@ -1160,18 +1169,127 @@ def render(f):
     return np.ascontiguousarray(rgb).tobytes()
 
 
+# ================================================================ efek suara (disintesis, tanpa file luar)
+SR = 44100
+
+
+def _bp_noise(n, lo, hi, rng):
+    from scipy.signal import butter, sosfilt
+    return sosfilt(butter(2, [lo, hi], btype="band", fs=SR, output="sos"), rng.standard_normal(n))
+
+
+def sfx_whoosh(dur, peak=0.75, rng=None, bright=1.0):
+    """Whoosh: noise yang 'menyapu' dari rendah ke tinggi lalu turun, puncak di peak*dur."""
+    rng = rng or np.random.default_rng(1)
+    n = int(dur * SR); x = np.linspace(0, 1, n)
+    bands = [(150, 600), (600, 2200), (2200, 7000 * bright)]
+    env_all = np.where(x < peak, (x / peak) ** 2.2, np.exp(-(x - peak) / max(1e-3, 1 - peak) * 4))
+    out = np.zeros(n)
+    for i, (lo, hi) in enumerate(bands):
+        c = i / 2   # pita tinggi memuncak dekat puncak sapuan
+        w = np.exp(-((x - peak * (0.6 + 0.4 * c)) / 0.25) ** 2)
+        out += _bp_noise(n, lo, min(hi, SR / 2 - 100), rng) * w
+    out *= env_all
+    pan = np.sin(np.pi * x)   # bergerak kiri -> kanan
+    return np.stack([out * (1.2 - 0.6 * pan), out * (0.6 + 0.6 * pan)], 1) / (np.abs(out).max() + 1e-9)
+
+
+def sfx_impact(dur=1.2, f0=62, f1=34, rng=None):
+    rng = rng or np.random.default_rng(2)
+    n = int(dur * SR); tt = np.arange(n) / SR
+    fr = f1 + (f0 - f1) * np.exp(-tt * 9)
+    boom = np.sin(2 * np.pi * np.cumsum(fr) / SR) * np.exp(-tt * 3.2)
+    click = _bp_noise(n, 1500, 9000, rng) * np.exp(-tt * 60) * 0.5
+    body = _bp_noise(n, 80, 900, rng) * np.exp(-tt * 12) * 0.35
+    o = np.tanh((boom + click + body) * 1.5)
+    return np.stack([o, o], 1) / (np.abs(o).max() + 1e-9)
+
+
+def sfx_chime(dur=1.8, rng=None):
+    """Denting lonceng Natal berkilau."""
+    rng = rng or np.random.default_rng(3)
+    n = int(dur * SR); tt = np.arange(n) / SR
+    o = np.zeros((n, 2))
+    for k in range(9):
+        f = rng.uniform(1800, 5200); d = k * 0.035 + rng.uniform(0, 0.02)
+        m = tt >= d; e = np.exp(-(tt[m] - d) * rng.uniform(3, 6))
+        tone = (np.sin(2 * np.pi * f * (tt[m] - d)) + 0.4 * np.sin(2 * np.pi * f * 2.76 * (tt[m] - d))) * e
+        p = rng.uniform(0.2, 0.8)
+        o[m, 0] += tone * (1 - p); o[m, 1] += tone * p
+    return o / (np.abs(o).max() + 1e-9)
+
+
+def sfx_riser(dur, rng=None):
+    rng = rng or np.random.default_rng(4)
+    n = int(dur * SR); x = np.linspace(0, 1, n); tt = np.arange(n) / SR
+    nz = _bp_noise(n, 1200, 9000, rng) * x ** 2.5
+    f = 200 + 900 * x ** 2
+    tone = np.sin(2 * np.pi * np.cumsum(f) / SR) * x ** 2 * 0.35
+    o = nz / (np.abs(nz).max() + 1e-9) + tone
+    return np.stack([o, o], 1) / (np.abs(o).max() + 1e-9)
+
+
+def build_sfx(path):
+    out = np.zeros((int((DUR + 2) * SR), 2))
+
+    def add(sig, at, gain):
+        i = int(at * SR)
+        if i < 0:
+            sig, i = sig[-i:], 0
+        j = min(len(out), i + len(sig))
+        out[i:j] += sig[:j - i] * gain
+
+    def whoosh_to(t_hit, dur=0.55, gain=0.45, bright=1.0, seed=0):
+        add(sfx_whoosh(dur, 0.8, np.random.default_rng(seed), bright), t_hit - 0.8 * dur, gain)
+
+    lm = VAR.get("logo_map") or []
+    if lm:
+        add(sfx_impact(1.0, 75, 40), lm[1][0], 0.55)            # logo muncul
+        add(sfx_chime(), lm[1][0], 0.30)
+        whoosh_to(lm[1][0], 0.45, 0.35, seed=10)
+        for i, k in enumerate((3, 6)):                         # tiap logo berputar: whoosh tepat di ketukan
+            whoosh_to(lm[k][0], 0.7, 0.42, 1.2, seed=11 + i)
+            add(sfx_chime(1.2, np.random.default_rng(20 + i)), lm[k + 1][0], 0.16)
+    tt = T["title"]
+    add(sfx_riser(1.6), tt - 1.6, 0.28)                        # naik ke judul
+    add(sfx_impact(1.6, 60, 30), tt, 0.85)                     # DROP judul
+    whoosh_to(tt, 0.6, 0.5, seed=30)
+    add(sfx_chime(2.2, np.random.default_rng(31)), tt + 0.05, 0.22)
+    for i, k in enumerate(("s1", "s2", "s3", "pan", "group", "rsvp")):   # transisi antar adegan
+        whoosh_to(T[k], 0.6, 0.48, seed=40 + i)
+        add(sfx_impact(0.9, 70, 38, np.random.default_rng(50 + i)), T[k], 0.5)
+    if VAR.get("pan_style") == "faces_date_address":            # gerak kamera wajah -> swish halus
+        for j, (ta, *_), in enumerate(PAN_KEYS[1:-1]):
+            tb = PAN_KEYS[j + 2][0]
+            if tb - ta > 0.6 and j % 2 == 0:
+                whoosh_to((ta + tb) / 2, 0.7, 0.22, 0.7, seed=60 + j)
+    from scipy.io import wavfile
+    out = np.tanh(out * 0.9) * 0.9
+    wavfile.write(path, SR, (out * 32767).astype(np.int16))
+
+
 if __name__ == "__main__":
     if len(sys.argv) > 4:  # mode preview
         for ts in sys.argv[4].split(","):
             Image.frombytes("RGB", (W, H), render(int(float(ts) * FPS))).save(f"{OUT}_{ts}.jpg", quality=85)
         sys.exit()
 
+    if VAR.get("sfx"):
+        SFX_WAV = OUT + ".sfx.wav"
+        build_sfx(SFX_WAV)
+        a_in = ["-i", AUDIO, "-i", SFX_WAV]
+        a_map = ["-filter_complex",
+                 f"[1:a]volume=0.75[m];[2:a]volume=1.35[s];[m][s]amix=inputs=2:duration=first:normalize=0,"
+                 f"alimiter=limit=0.95,afade=t=out:st={DUR - 0.8}:d=0.8[a]",
+                 "-map", "0:v", "-map", "[a]", "-t", f"{DUR}"]
+    else:
+        a_in = ["-i", AUDIO]
+        a_map = ["-map", "0:v", "-map", "1:a:0", "-t", f"{DUR}", "-af", f"afade=t=out:st={DUR - 0.8}:d=0.8"]
     pool = Pool(4)  # dibuat sebelum ffmpeg agar pipe tidak diwarisi worker
     enc = subprocess.Popen([
         "ffmpeg", "-v", "error", "-y",
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-        "-i", AUDIO, "-map", "0:v", "-map", "1:a:0", "-t", f"{DUR}",
-        "-af", f"afade=t=out:st={DUR - 0.8}:d=0.8",
+        *a_in, *a_map,
         "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", OUT,
     ], stdin=subprocess.PIPE)
@@ -1183,4 +1301,6 @@ if __name__ == "__main__":
     enc.stdin.close()
     enc.wait()
     pool.close()
+    if VAR.get("sfx"):
+        os.remove(SFX_WAV)
     print("done", OUT)
