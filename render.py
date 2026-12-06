@@ -276,7 +276,7 @@ SINGLE = {
 GROUP = [
     (rim(fit_h(T_BLONDE, 1700)), 285, 500, 0.00),   # Sitha kiri
     (rim(fit_h(T_RAVEN, 1700)), 805, 500, 0.08),    # Ochie kanan
-    (rim(fit_h(T_DJ, 1260)), 540, 760, 0.16),
+    (rim(fit_h(T_DJ, 1260)), 540, 680, 0.16),     # DJ Gee sedikit dinaikkan
 ]
 
 # Logo nama talent dari nama_talent.png (dipotong dgn margin agar glow/ujung tulisan tidak terpotong)
@@ -368,6 +368,39 @@ def bg_frame(f, dark=0.0):
     return Image.fromarray(rgb.astype(np.uint8)).convert("RGBA")
 
 
+# bokeh (bulatan cahaya buram) untuk background saat zoom
+_rb = random.Random(5)
+BOKEH = [dict(x=_rb.uniform(0, W), y=_rb.uniform(0, H), r=_rb.uniform(18, 75), sp=_rb.uniform(8, 30),
+              ph=_rb.uniform(0, 6.28), a=_rb.uniform(0.18, 0.45),
+              c=_rb.choice(((255, 205, 120), (255, 90, 90), (255, 240, 220), (255, 160, 80))))
+         for _ in range(46)]
+
+
+def bokeh_bg(img, amt, t):
+    """Background jadi buram (depth of field) + bulatan bokeh melayang. amt 0..1."""
+    if amt <= 0.02:
+        return img
+    small = img.resize((W // 2, H // 2), Image.BILINEAR).filter(ImageFilter.GaussianBlur(9 * amt))
+    # sorot cahaya terang -> bokeh lembut dari isi background
+    arr = np.asarray(small).astype(np.float32)
+    hi = np.clip((arr[..., :3].max(axis=2, keepdims=True) - 170) / 85, 0, 1) * arr[..., :3]
+    hi = np.asarray(Image.fromarray(hi.astype(np.uint8)).filter(ImageFilter.GaussianBlur(14))).astype(np.float32)
+    arr[..., :3] = np.clip(arr[..., :3] + hi * 0.9 * amt, 0, 255)
+    small = Image.fromarray(arr.astype(np.uint8), "RGBA")
+    disc = Image.new("RGBA", small.size, (0, 0, 0, 0))
+    dr = ImageDraw.Draw(disc)
+    for b in BOKEH:
+        x = (b["x"] + 25 * math.sin(t * 0.6 + b["ph"])) / 2
+        y = ((b["y"] - t * b["sp"]) % (H + 160) - 80) / 2
+        r = b["r"] / 2
+        tw = 0.75 + 0.25 * math.sin(t * 2.3 + b["ph"] * 3)
+        al = int(255 * b["a"] * tw * amt)
+        dr.ellipse((x - r, y - r, x + r, y + r), fill=b["c"] + (int(al * 0.55),), outline=b["c"] + (al,), width=2)
+    disc = disc.filter(ImageFilter.GaussianBlur(1.6))
+    small.alpha_composite(disc)
+    return small.resize((W, H), Image.BILINEAR)
+
+
 # partikel salju (3 kedalaman)
 _rng = random.Random(11)
 FLAKES = [dict(x=_rng.uniform(0, W), y=_rng.uniform(0, H), d=_rng.choice((0.5, 1.0, 1.0, 1.6, 2.4)),
@@ -441,6 +474,7 @@ def compose(t, f, talents, t0, intro, cam, front_extra=None):
 
     # 1) background (paling jauh)
     out = layer_xform(bg_frame(f, 0.08), z, fx, fy, ox, oy, 0.5, overscan=1.06, fill_edges=True)
+    out = bokeh_bg(out, clamp((z - 1.05) / 0.6), t)   # efek bokeh saat zoom
 
     # 2) judul + logo kecil (di BELAKANG orang)
     tl = Image.new("RGBA", (W, H), (0, 0, 0, 0))
