@@ -1,6 +1,7 @@
 """Render promo 'Ladies Night Party' dengan gaya motion graphic seperti Contoh/Video contoh.mov.
 
 Pemakaian:  python3 render.py <folder_footage> <audio_referensi> <output.mp4>
+Bagian awal (0-5 dtk) memakai <folder_footage>/intro_klub.mov.
 """
 import math
 import random
@@ -226,6 +227,23 @@ BG = np.frombuffer(raw, np.uint8).reshape(-1, H, W, 3)
 BG_SEQ = list(range(len(BG))) + list(range(len(BG) - 2, 0, -1))
 
 
+print("decode intro...")
+raw = subprocess.run(
+    ["ffmpeg", "-v", "error", "-i", f"{FOOT}/intro_klub.mov", "-t", "5.0", "-vf", f"fps={FPS},scale={W}:{H}",
+     "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+INTRO = np.frombuffer(raw, np.uint8).reshape(-1, H, W, 3)
+
+
+def scene_intro_clip(t, f):
+    """0 - 5.0: klip klub + logo kecil pop-in (1.03 - 3.37) seperti referensi."""
+    c = Image.fromarray(INTRO[min(f, len(INTRO) - 1)]).convert("RGBA")
+    if 1.03 <= t < 3.37:
+        p = e_back(prog(t, 1.03, 1.3), 1.8)
+        a = prog(t, 1.03, 1.15) * (1 - prog(t, 3.2, 3.37))
+        paste(c, scaled(LOGO, 0.55), W // 2, int(H * 0.47), 0.6 + 0.4 * p, a=a)
+    return c, dict(zoom=1.0)
+
+
 def bg_frame(f, dark=0.0):
     rgb = BG[BG_SEQ[f % len(BG_SEQ)]].astype(np.float32) * VIG
     if dark:
@@ -235,7 +253,7 @@ def bg_frame(f, dark=0.0):
 
 # ---------------------------------------------------------------- scenes
 # Waktu potong mengikuti musik / cut di video referensi
-CUTS = [0.97, 1.83, 2.83, 3.37, 4.2, 5.0, 6.5, 8.23, 11.5, 14.4, 18.4, 19.6]
+CUTS = [0.33, 0.83, 1.03, 1.83, 2.83, 3.37, 5.0, 6.5, 8.23, 11.5, 14.4, 18.4, 19.6]
 
 
 def scene_logo_intro(t, f):
@@ -395,18 +413,8 @@ def scene_rsvp(t, f):
 
 def render(f):
     t = f / FPS
-    if t < 0.97:
-        c, cam = scene_logo_intro(t, f)
-    elif t < 1.83:
-        c, cam = scene_photo(t, f, "raven", 0.97, 1.83, (0.5, 0.22, 2.4, 2.0))
-    elif t < 2.83:
-        c, cam = scene_photo(t, f, "blonde", 1.83, 2.83, (0.52, 0.2, 2.2, 1.8))
-    elif t < 3.37:
-        c, cam = scene_photo(t, f, "dj", 2.83, 3.37, (0.5, 0.2, 2.6, 2.2))
-    elif t < 4.2:
-        c, cam = scene_cutout(t, f, "raven", 3.37, 4.2)
-    elif t < 5.0:
-        c, cam = scene_cutout(t, f, "dj", 4.2, 5.0)
+    if t < 5.0:
+        c, cam = scene_intro_clip(t, f)
     elif t < 6.5:
         c, cam = scene_title(t, f)
     elif t < 8.23:
@@ -456,8 +464,6 @@ def render(f):
         g = max(g, 1.0 - prog(t, 19.6, 20.4))
     if t >= 20.4 and rng.random() < 0.06:
         g = 0.35
-    if 3.37 <= t < 3.5:
-        g = 0.5
     rgb = glitch(rgb, g, rng)
 
     # fade in/out
