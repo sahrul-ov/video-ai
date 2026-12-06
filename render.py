@@ -204,13 +204,13 @@ T_RAVEN = trim(load("488090C7.PNG"))
 # Ukuran seperti referensi: kepala tepat di bawah judul, badan terpotong oleh kotak info di bawah.
 # (gambar, cx, top)
 SINGLE = {
-    "blonde": (rim(fit_h(T_BLONDE, 1900)), W // 2, 350),
+    "blonde": (rim(fit_h(T_BLONDE, 2350)), W // 2 + 10, 330),   # Sitha lebih besar/dekat seperti referensi
     "dj": (rim(fit_h(T_DJ, 1500)), W // 2, 420),
     "raven": (rim(fit_h(T_RAVEN, 1900)), W // 2, 350),
 }
 GROUP = [
-    (rim(fit_h(T_RAVEN, 1700)), 290, 500, 0.00),
-    (rim(fit_h(T_BLONDE, 1700)), 800, 500, 0.08),
+    (rim(fit_h(T_BLONDE, 1700)), 285, 500, 0.00),   # Sitha kiri
+    (rim(fit_h(T_RAVEN, 1700)), 805, 500, 0.08),    # Ochie kanan
     (rim(fit_h(T_DJ, 1260)), 540, 760, 0.16),
 ]
 
@@ -238,9 +238,14 @@ NAMES = {  # Sitha Evellyn = blonde, DJ Gee = DJ, Ochie = rambut hitam
     "raven": _cut((491, 1419, 1234, 1838)),
 }
 NAME_SINGLE = {k: fit_box(v, 640, 270) for k, v in NAMES.items()}
-NAME_GROUP = {k: fit_box(v, 265, 160) for k, v in NAMES.items()}
 NAME_Y = 1375          # di atas kotak info, di bawah tanggal (seperti referensi)
-GROUP_NAMES = [("raven", 225), ("dj", 540), ("blonde", 855)]   # sesuai posisi orangnya
+
+# Logo bertiga = baris bawah nama_talent.png (Sitha, DJ Gee, Ochie), susunan & jarak dipertahankan
+_ROW = [(160, 555), (673, 1078), (1177, 1654)]
+_ROW_S = 860 / (_ROW[-1][1] - _ROW[0][0])
+_ROW_C = (_ROW[0][0] + _ROW[-1][1]) / 2
+GROUP_NAMES = [(scaled(_cut((x0, 2240, x1, 2509)), _ROW_S), W / 2 + ((x0 + x1) / 2 - _ROW_C) * _ROW_S)
+               for x0, x1 in _ROW]
 
 rs = Image.open(f"{FOOT}/Tangkapan Layar.png").convert("RGB")
 arr = np.asarray(rs).astype(np.float32)
@@ -477,10 +482,10 @@ def pan_at(t):
 
 def group_names(t, t0):
     def draw(fr):
-        for i, (k, x) in enumerate(GROUP_NAMES):
+        for i, (im, x) in enumerate(GROUP_NAMES):
             p = e_back(prog(t, t0 + 0.3 + 0.1 * i, t0 + 0.75 + 0.1 * i), 1.8)
             a = prog(t, t0 + 0.3 + 0.1 * i, t0 + 0.45 + 0.1 * i)
-            paste(fr, shine(NAME_GROUP[k], prog(t, t0 + 0.8, t0 + 1.4)), x, NAME_Y + 60, 0.4 + 0.6 * p, a=a)
+            paste(fr, shine(im, prog(t, t0 + 0.8, t0 + 1.4)), x, NAME_Y + 60, 0.4 + 0.6 * p, a=a)
     return draw
 
 
