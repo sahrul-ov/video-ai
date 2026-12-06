@@ -29,7 +29,9 @@ VARIANTS = {
     "ladies": dict(title="Tema Natal - 7.PNG", date="Tema Natal - 9.PNG", info="Tema Natal - 10.PNG",
                    deco="Tema Natal - 11.PNG", bg="Tema Natal.MP4", patch_info=True,
                    T=dict(title=5.0, s1=6.5, s2=8.23, s3=11.5, pan=14.4, group=18.4, rsvp=19.6, dur=21.25)),
-    "saturday": dict(title="Saturday/judul.png", date="Saturday/tanggal.png", info="Saturday/info.png",
+    "saturday": dict(title="Saturday/judul.png", date="Saturday/tanggal.png",
+                     info="Saturday/info.png",
+                     date_box=("SATURDAY", "26 DESEMBER"),   # kotak tanggal hijau-emas (gaya flyer referensi)
                      deco="Saturday/dekor.png", bg="Saturday/background.mp4", patch_info=False,
                      T=dict(title=5.11, s1=6.52, s2=8.85, s3=11.22, pan=13.56, group=16.35, rsvp=17.76,
                             dur=20.0)),
@@ -252,6 +254,100 @@ def chrome_text(txt, size):
     return out
 
 
+def _rrect_mask(w, h, r):
+    m = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(m).rounded_rectangle((0, 0, w - 1, h - 1), r, fill=255)
+    return m
+
+
+def gold_green_box(w, h, r, k):
+    """Kotak hijau tua + bingkai emas + glow emas (gaya flyer referensi). k = faktor resolusi."""
+    pad = 22 * k
+    out = Image.new("RGBA", (w + 2 * pad, h + 2 * pad), (0, 0, 0, 0))
+    m = _rrect_mask(w, h, r)
+    glow = Image.new("RGBA", out.size, (255, 200, 90, 0))
+    gm = Image.new("L", out.size, 0)
+    gm.paste(m, (pad, pad))
+    glow.putalpha(gm.filter(ImageFilter.GaussianBlur(9 * k)).point(lambda v: int(v * 0.75)))
+    out.alpha_composite(glow)
+    yy = np.linspace(0, 1, h, dtype=np.float32)[:, None]
+    xx = np.linspace(0, 1, w, dtype=np.float32)[None, :]
+    # bingkai emas (gradasi kilau)
+    gl = 0.55 + 0.45 * np.cos((yy * 2.2 + xx * 1.3) * math.pi)
+    gold = np.dstack([200 + 55 * gl, 140 + 90 * gl, 40 + 110 * gl, np.asarray(m, np.float32)])
+    out.alpha_composite(Image.fromarray(np.clip(gold, 0, 255).astype(np.uint8), "RGBA"), (pad, pad))
+    # isi hijau tua dengan sorot lembut di kiri atas
+    bw = 4 * k
+    mi = _rrect_mask(w - 2 * bw, h - 2 * bw, max(1, r - bw))
+    hh, ww = h - 2 * bw, w - 2 * bw
+    y2 = np.linspace(0, 1, hh, dtype=np.float32)[:, None]
+    x2 = np.linspace(0, 1, ww, dtype=np.float32)[None, :]
+    hl = np.exp(-(((x2 - 0.25) / 0.6) ** 2 + ((y2 - 0.1) / 0.7) ** 2))
+    yb = np.broadcast_to(y2, (hh, ww))[..., None]
+    rgb = (1 - yb) * np.array([16, 92, 44], np.float32) + yb * np.array([6, 52, 24], np.float32)
+    rgb = rgb + hl[..., None] * np.array([30, 60, 30], np.float32)
+    fill = np.dstack([rgb, np.asarray(mi, np.float32)])
+    out.alpha_composite(Image.fromarray(np.clip(fill, 0, 255).astype(np.uint8), "RGBA"), (pad + bw, pad + bw))
+    return out, pad
+
+
+def holly(k):
+    """Hiasan daun holly + buah merah kecil."""
+    s_ = 70 * k
+    im = Image.new("RGBA", (s_, s_), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    for ang, col in ((-35, (22, 110, 40)), (35, (30, 130, 50)), (-90, (18, 95, 35))):
+        a = math.radians(ang)
+        cx, cy = s_ / 2 + math.cos(a) * 16 * k, s_ / 2 + math.sin(a) * 16 * k
+        pts = []
+        for i in range(12):
+            t_ = i / 11
+            L = 22 * k
+            px = (t_ - 0.5) * 2 * L
+            wv = 9 * k * math.sin(t_ * math.pi) + (3 * k if i % 2 else -1 * k) * math.sin(t_ * math.pi)
+            pts.append((px, -wv))
+        pts += [(x, -y) for x, y in reversed(pts)]
+        rot = [(cx + x * math.cos(a) - y * math.sin(a), cy + x * math.sin(a) + y * math.cos(a)) for x, y in pts]
+        d.polygon(rot, fill=col + (255,), outline=(10, 60, 20, 255))
+    for bx, by in ((0, 0), (9, 6), (-8, 7)):
+        x, y, r = s_ / 2 + bx * k, s_ / 2 + by * k + 4 * k, 7 * k
+        d.ellipse((x - r, y - r, x + r, y + r), fill=(205, 20, 30, 255), outline=(120, 0, 10, 255))
+        d.ellipse((x - r * 0.45, y - r * 0.55, x - r * 0.05, y - r * 0.15), fill=(255, 190, 190, 230))
+    return im
+
+
+def make_date_box(day, date):
+    """Kotak tanggal 2 tingkat: hari (kecil) di atas, tanggal (besar) di bawah. Hasil di skala layar."""
+    k = 2
+    f_day = ImageFont.truetype(FONT_INFO, 26 * k)
+    f_date = ImageFont.truetype(FONT_INFO, 50 * k)
+    dw = int(f_day.getlength(day))
+    tw = int(f_date.getlength(date))
+    tab, tp = gold_green_box(dw + 44 * k, 48 * k, 9 * k, k)
+    main, mp = gold_green_box(tw + 52 * k, 80 * k, 12 * k, k)
+    gap = 6 * k
+    W_ = max(tab.width, main.width) + 40 * k
+    H_ = tab.height + main.height - tp - mp + gap + 20 * k
+    out = Image.new("RGBA", (W_, H_), (0, 0, 0, 0))
+    ty = 20 * k
+    out.alpha_composite(main, (0, ty + tab.height - tp - mp + gap))
+    out.alpha_composite(tab, (0, ty))
+    d = ImageDraw.Draw(out)
+
+    def txt(x, y, text, font):
+        d.text((x + 2 * k, y + 2 * k), text, font=font, fill=(0, 25, 8, 170))
+        d.text((x, y), text, font=font, fill=(255, 255, 255, 255))
+
+    b = f_day.getbbox(day)
+    txt(tp + 22 * k - b[0], ty + tp + (48 * k - (b[3] - b[1])) / 2 - b[1], day, f_day)
+    my = ty + tab.height - tp + gap
+    b = f_date.getbbox(date)
+    txt(mp + 26 * k - b[0], my + (80 * k - (b[3] - b[1])) / 2 - b[1], date, f_date)
+    hl = holly(k)
+    out.alpha_composite(hl, (tp + dw + 44 * k - hl.width // 2, max(0, ty + tp - hl.height // 2 + 4 * k)))
+    return scaled(out, 1 / k)
+
+
 # ================================================================ assets
 print("load assets...")
 
@@ -308,6 +404,9 @@ LOGO_BIG, _, _ = layer_piece("Tema Natal - 8.PNG")
 LOGO = scaled(LOGO_BIG, 0.5)
 DATE, DATE_POS, _ls = layer_piece(VAR["date"])
 DATE = scaled(DATE, _ls)
+if VAR.get("date_box"):
+    DATE = make_date_box(*VAR["date_box"])
+    DATE_POS = (14, 1005)
 INFO, INFO_POS, _ls = layer_piece(VAR["info"], VAR["patch_info"])
 INFO = scaled(INFO, _ls)
 DECO, DECO_POS, _ls = layer_piece(VAR["deco"])   # kado + gumpalan salju = layer paling depan
