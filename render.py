@@ -1,6 +1,7 @@
-"""Render promo 'Ladies Night Party' dengan gaya motion graphic seperti Contoh/Video contoh.mov.
+"""Render promo flyer klub dengan gaya motion graphic seperti Contoh/Video contoh.mov.
 
-Pemakaian:  python3 render.py <folder_footage> <audio_referensi> <output.mp4> [detik,detik,...]
+Versi dipilih dgn env VARIANT: "ladies" (default, Ladies Night Party) atau "saturday" (Saturday Night Party).
+Pemakaian:  [VARIANT=saturday] python3 render.py <folder_footage> <audio_musik> <output.mp4> [detik,detik,...]
   - Bagian awal (0-5 dtk) memakai <folder_footage>/intro_klub.mov.
   - Argumen ke-4 (opsional) = mode preview: simpan still JPG di detik tersebut.
 
@@ -22,7 +23,20 @@ FONT_RSVP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "R
 FONT_INFO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "Montserrat-ExtraBold.woff")
 PERFORMER = "QUEEN"   # pengganti tulisan "MARIPOSA" di kotak Special Performance
 W, H, FPS = 1080, 1920, 30
-DUR = 21.25
+
+VARIANTS = {
+    # timeline: awal judul, flyer 1-3, zoom detail, flyer bertiga, ending RSVP, durasi (semua di ketukan musik)
+    "ladies": dict(title="Tema Natal - 7.PNG", date="Tema Natal - 9.PNG", info="Tema Natal - 10.PNG",
+                   deco="Tema Natal - 11.PNG", bg="Tema Natal.MP4", patch_info=True,
+                   T=dict(title=5.0, s1=6.5, s2=8.23, s3=11.5, pan=14.4, group=18.4, rsvp=19.6, dur=21.25)),
+    "saturday": dict(title="Saturday/judul.png", date="Saturday/tanggal.png", info="Saturday/info.png",
+                     deco="Saturday/dekor.png", bg="Saturday/background.mp4", patch_info=False,
+                     T=dict(title=5.11, s1=6.52, s2=8.85, s3=11.22, pan=13.56, group=16.35, rsvp=17.76,
+                            dur=20.0)),
+}
+VAR = VARIANTS[os.environ.get("VARIANT", "ladies")]
+T = VAR["T"]
+DUR = T["dur"]
 NF = int(DUR * FPS)
 
 
@@ -276,25 +290,28 @@ def patch_performer(im):
     return out
 
 
-def layer_piece(name):
+def layer_piece(name, patch=False):
+    """Potong layer flyer (kanvas penuh) -> (potongan resolusi asli, posisi di frame 1080, skala ke frame)."""
     im = load(name)
-    if name == "Tema Natal - 10.PNG":
+    if patch:
         im = patch_performer(im)
+    ls = W / im.width
     a = im.getchannel("A").point(lambda p: 255 if p > 12 else 0)
     bb = a.getbbox()
-    return im.crop(bb), (bb[0] / 2, bb[1] / 2)
+    return im.crop(bb), (bb[0] * ls, bb[1] * ls), ls
 
 
-TITLE_BIG, _ = layer_piece("Tema Natal - 7.PNG")
-TITLE = scaled(TITLE_BIG, 0.5 * 1.3)   # judul flyer diperbesar
-LOGO_BIG, _ = layer_piece("Tema Natal - 8.PNG")
+TITLE_BIG, _, _ = layer_piece(VAR["title"])
+TITLE = scaled(TITLE_BIG, 1000 / TITLE_BIG.width)   # judul flyer (lebar 1000 px)
+TITLE_PAN_S = 1920 / TITLE_BIG.width                # skala judul raksasa saat pan
+LOGO_BIG, _, _ = layer_piece("Tema Natal - 8.PNG")
 LOGO = scaled(LOGO_BIG, 0.5)
-DATE, DATE_POS = layer_piece("Tema Natal - 9.PNG")
-DATE = scaled(DATE, 0.5)
-INFO, INFO_POS = layer_piece("Tema Natal - 10.PNG")
-INFO = scaled(INFO, 0.5)
-DECO, DECO_POS = layer_piece("Tema Natal - 11.PNG")   # kado + gumpalan salju = layer paling depan
-DECO = scaled(DECO, 0.5 * 1.15)
+DATE, DATE_POS, _ls = layer_piece(VAR["date"])
+DATE = scaled(DATE, _ls)
+INFO, INFO_POS, _ls = layer_piece(VAR["info"], VAR["patch_info"])
+INFO = scaled(INFO, _ls)
+DECO, DECO_POS, _ls = layer_piece(VAR["deco"])   # kado + gumpalan salju = layer paling depan
+DECO = scaled(DECO, _ls * 1.15)
 DECO_POS = ((W - DECO.width) / 2, H - DECO.height + 20)
 LOGO_SMALL = scaled(LOGO, 0.32)
 LOGO_INTRO = scaled(LOGO, 0.55)
@@ -396,9 +413,9 @@ def decode(path, extra=()):
 
 
 print("decode background & intro...")
-BG = decode(f"{FOOT}/Tema Natal.MP4")
+BG = decode(f"{FOOT}/{VAR['bg']}")
 BG_SEQ = list(range(len(BG))) + list(range(len(BG) - 2, 0, -1))   # loop ping-pong
-INTRO = decode(f"{FOOT}/intro_klub.mov", ("-t", "5.0"))
+INTRO = decode(f"{FOOT}/intro_klub.mov", ("-t", str(T["title"])))
 
 
 def bg_frame(f, dark=0.0):
@@ -557,8 +574,10 @@ def compose(t, f, talents, t0, intro, cam, front_extra=None):
 
 
 # ================================================================ scene
-CUTS = [0.33, 0.83, 1.03, 1.83, 2.83, 3.37, 5.0, 6.5, 8.23, 11.5, 14.4, 18.4, 19.6, 20.08]
-FLYER_CUTS = {6.5, 8.23, 11.5, 18.4, 19.6}
+CUTS = [0.33, 0.83, 1.03, 1.83, 2.83, 3.37] + [T[k] for k in ("title", "s1", "s2", "s3", "pan", "group", "rsvp")] \
+    + [T["rsvp"] + 0.48]
+FLYER_CUTS = {T["s1"], T["s2"], T["s3"], T["group"], T["rsvp"]}
+T_LAND = T["s1"] - 0.45   # judul mulai mendarat ke posisi flyer
 
 
 def scene_intro_clip(t, f):
@@ -580,10 +599,10 @@ def scene_intro_clip(t, f):
 def scene_title(t, f):
     """Seperti referensi: background ikut zoom & bergeser kiri->kanan BERSAMA judul (sinkron, parallax),
     lalu kamera zoom-out ke posisi flyer."""
-    if t < 6.05:
-        p = 0.7 * prog(t, 5.0, 6.05) + 0.3 * e_inout(prog(t, 5.0, 6.05))   # gerak kamera yang sama utk semua layer
+    if t < T_LAND:
+        p = 0.7 * prog(t, T["title"], T_LAND) + 0.3 * e_inout(prog(t, T["title"], T_LAND))   # gerak kamera yang sama utk semua layer
         bz, bfx = 1.55, 0.33 + 0.34 * p
-        s = 1.25
+        s = TITLE_PAN_S
         tw = TITLE_BIG.width * s
         travel = tw - W + 80
         c = layer_xform(bg_frame(f, 0.15), bz, bfx, 0.32, 0, 0, 1.0, fill_edges=True)  # kiri-atas -> kanan-atas
@@ -591,13 +610,13 @@ def scene_title(t, f):
         c.alpha_composite(snow_layer(t, travel * p))
         ry = 10 - 16 * p
     else:
-        p = e_back(prog(t, 6.05, 6.5), 1.2)
-        q = e_out(prog(t, 6.05, 6.5))
+        p = e_back(prog(t, T_LAND, T["s1"]), 1.2)
+        q = e_out(prog(t, T_LAND, T["s1"]))
         bz, bfx = 1.55 + (1.04 - 1.55) * q, 0.67 + (0.5 - 0.67) * q
         c = layer_xform(bg_frame(f, 0.15), bz, bfx, 0.32 + 0.18 * q, 0, 0, 1.0, fill_edges=True)
-        s0 = TITLE_BIG.width * 1.25 / TITLE.width
+        s0 = TITLE_BIG.width * TITLE_PAN_S / TITLE.width
         s = s0 + (1.0 - s0) * p
-        x0 = W / 2 - (TITLE_BIG.width * 1.25 / 2 - W / 2 - 40)
+        x0 = W / 2 - (TITLE_BIG.width * TITLE_PAN_S / 2 - W / 2 - 40)
         y0, y1 = H // 2 - 80, TITLE_Y + TITLE.height // 2
         paste(c, TITLE, x0 + (W / 2 - x0) * q, y0 + (y1 - y0) * q, s)
         c.alpha_composite(snow_layer(t))
@@ -631,12 +650,13 @@ def scene_single(t, f, key, t0, t1, d, first=False):
     return c, dict(ry=cam["ry"], rx=cam["rx"], persp_over=1.1, leak=0.22)
 
 
+_pd = (T["group"] - T["pan"]) / 4
 PAN_KEYS = [  # (waktu, zoom, fx, fy)
-    (14.40, 2.30, 0.30, 0.32),
-    (15.40, 2.10, 0.72, 0.45),
-    (16.40, 2.00, 0.24, 0.60),
-    (17.40, 1.40, 0.50, 0.72),
-    (18.40, 1.00, 0.50, 0.50),
+    (T["pan"], 2.30, 0.30, 0.32),
+    (T["pan"] + _pd, 2.10, 0.72, 0.45),
+    (T["pan"] + 2 * _pd, 2.00, 0.24, 0.60),
+    (T["pan"] + 3 * _pd, 1.40, 0.50, 0.72),
+    (T["group"], 1.00, 0.50, 0.50),
 ]
 
 
@@ -659,48 +679,50 @@ def group_names(t, t0):
 
 def scene_pan(t, f):
     z, fx, fy = pan_at(t)
-    ox = 50 * math.sin((t - 14.4) * 1.6)
+    ox = 50 * math.sin((t - T["pan"]) * 1.6)
     c = compose(t, f, GROUP, 0, False, dict(z=z, fx=fx, fy=fy, ox=ox), group_names(t, -10))
-    return c, dict(ry=2.5 * math.sin((t - 14.4) * 1.6), rx=0.8 * math.cos(t * 1.3), leak=0.18,
-                   blur=max(0, 1 - (t - 14.4) / 0.35) * 18)
+    return c, dict(ry=2.5 * math.sin((t - T["pan"]) * 1.6), rx=0.8 * math.cos(t * 1.3), leak=0.18,
+                   blur=max(0, 1 - (t - T["pan"]) / 0.35) * 18)
 
 
 def scene_group(t, f):
-    u = e_expo(prog(t, 18.4, 19.0))
-    cam = dict(z=1.07 - 0.07 * u + 0.015 * prog(t, 18.4, 19.6), ox=-70 * (1 - u))
-    c = compose(t, f, GROUP, 18.4, False, cam, group_names(t, 18.4))
+    G = T["group"]
+    u = e_expo(prog(t, G, G + 0.6))
+    cam = dict(z=1.07 - 0.07 * u + 0.015 * prog(t, G, T["rsvp"]), ox=-70 * (1 - u))
+    c = compose(t, f, GROUP, G, False, cam, group_names(t, G))
     return c, dict(ry=-5 * (1 - u), rx=0.8 * math.sin(t * 2), leak=0.22)
 
 
 def scene_rsvp(t, f):
     """Ending 3 motion: (1) INFINITE SIGNATURE flip 3D turun, (2) RSVP slam, (3) nomor masuk bergantian 3D."""
-    c = layer_xform(bg_frame(f, 0.5), 1.0 + 0.05 * prog(t, 19.6, DUR), 0.5, 0.5, 0, 0, 0.5, overscan=1.1,
+    R0 = T["rsvp"]
+    c = layer_xform(bg_frame(f, 0.5), 1.0 + 0.05 * prog(t, R0, DUR), 0.5, 0.5, 0, 0, 0.5, overscan=1.1,
                     fill_edges=True)
     card = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     float_y = 6 * math.sin(t * 2.2)
 
     # Motion 1: flip 3D dari atas
-    p1 = e_out(prog(t, 19.6, 20.0))
+    p1 = e_out(prog(t, R0, R0 + 0.4))
     if p1 > 0:
-        im = card3d(shine(RS_HEAD1, prog(t, 20.5, 21.0)), rx=-100 * (1 - p1), persp=2.2)
+        im = card3d(shine(RS_HEAD1, prog(t, R0 + 0.9, R0 + 1.4)), rx=-100 * (1 - p1), persp=2.2)
         paste(card, im, W // 2, 470 - 140 * (1 - p1) + float_y, a=clamp(p1 * 2))
 
     # Motion 2: RSVP slam (besar -> pas) + getar
-    p2 = prog(t, 19.82, 20.08)
+    p2 = prog(t, R0 + 0.22, R0 + 0.48)
     if p2 > 0:
-        sc = 3.0 - 2.0 * e_in(p2) if p2 < 1 else 1.0 + 0.04 * math.exp(-(t - 20.08) * 9) * math.cos((t - 20.08) * 40)
-        shake = 14 * math.exp(-(t - 20.08) * 10) * math.sin((t - 20.08) * 70) if t > 20.08 else 0
-        im = shine(RS_HEAD2, prog(t, 20.6, 21.1))
+        sc = 3.0 - 2.0 * e_in(p2) if p2 < 1 else 1.0 + 0.04 * math.exp(-(t - R0 - 0.48) * 9) * math.cos((t - R0 - 0.48) * 40)
+        shake = 14 * math.exp(-(t - R0 - 0.48) * 10) * math.sin((t - R0 - 0.48) * 70) if t > R0 + 0.48 else 0
+        im = shine(RS_HEAD2, prog(t, R0 + 1.0, R0 + 1.5))
         paste(card, im, W // 2 + shake, 640 + float_y, sc, a=clamp(p2 * 3))
 
     # Motion 3: nomor masuk satu per satu dari kiri/kanan dengan putaran 3D
     for i, im in enumerate(RS_NUMS):
-        ti = 20.05 + 0.1 * i
+        ti = R0 + 0.45 + 0.1 * i
         pi = e_back(prog(t, ti, ti + 0.38), 1.4)
         if pi <= 0:
             continue
         d = -1 if i % 2 == 0 else 1
-        im2 = shine(im, prog(t, 20.75 + 0.06 * i, 21.15 + 0.06 * i))
+        im2 = shine(im, prog(t, R0 + 1.15 + 0.06 * i, R0 + 1.55 + 0.06 * i))
         im2 = card3d(im2, ry=d * 75 * (1 - pi), persp=2.0)
         paste(card, im2, W // 2 + d * 650 * (1 - pi), 805 + i * 132 + float_y, a=clamp(prog(t, ti, ti + 0.15)))
 
@@ -713,19 +735,19 @@ def scene_rsvp(t, f):
 
 def render(f):
     t = f / FPS
-    if t < 5.0:
+    if t < T["title"]:
         c, fx = scene_intro_clip(t, f)
-    elif t < 6.5:
+    elif t < T["s1"]:
         c, fx = scene_title(t, f)
-    elif t < 8.23:
-        c, fx = scene_single(t, f, "blonde", 6.5, 8.23, 1, first=True)
-    elif t < 11.5:
-        c, fx = scene_single(t, f, "dj", 8.23, 11.5, -1)
-    elif t < 14.4:
-        c, fx = scene_single(t, f, "raven", 11.5, 14.4, 1)
-    elif t < 18.4:
+    elif t < T["s2"]:
+        c, fx = scene_single(t, f, "blonde", T["s1"], T["s2"], 1, first=True)
+    elif t < T["s3"]:
+        c, fx = scene_single(t, f, "dj", T["s2"], T["s3"], -1)
+    elif t < T["pan"]:
+        c, fx = scene_single(t, f, "raven", T["s3"], T["pan"], 1)
+    elif t < T["group"]:
         c, fx = scene_pan(t, f)
-    elif t < 19.6:
+    elif t < T["rsvp"]:
         c, fx = scene_group(t, f)
     else:
         c, fx = scene_rsvp(t, f)
@@ -741,33 +763,33 @@ def render(f):
     img = rotate3d(img, ry, rx, over + punch)
     if fx.get("blur", 0) > 0.5:
         img = img.filter(ImageFilter.GaussianBlur(fx["blur"]))
-    if 14.15 <= t < 14.4:
-        img = img.filter(ImageFilter.GaussianBlur(prog(t, 14.15, 14.4) * 18))
+    if T["pan"] - 0.25 <= t < T["pan"]:
+        img = img.filter(ImageFilter.GaussianBlur(prog(t, T["pan"] - 0.25, T["pan"]) * 18))
     rgb = np.asarray(img)
 
     # cahaya: light leak + lens flare saat cut
     fl_amt = 0.0
-    for ct in FLYER_CUTS | {5.0}:
+    for ct in FLYER_CUTS | {T["title"]}:
         if 0 <= t - ct < 0.45:
             fl_amt = 1.0 - (t - ct) / 0.45
-    rgb = light_fx(rgb, t, fx.get("leak", 0.0), fl_amt * 0.9, 0.18 if t < 19.6 else 0.45)
+    rgb = light_fx(rgb, t, fx.get("leak", 0.0), fl_amt * 0.9, 0.18 if t < T["rsvp"] else 0.45)
 
     # flash putih
     fla = 0.0
     for ct in CUTS:
         if 0 <= t - ct < 0.12:
-            fla = (0.55 if ct < 5 else 0.4) * (1 - (t - ct) / 0.12)
+            fla = (0.55 if ct < T["title"] else 0.4) * (1 - (t - ct) / 0.12)
     rgb = flash(rgb, fla)
 
     # glitch
     rng = random.Random(f)
     g = 0.0
-    for ct in (8.23, 11.5):
+    for ct in (T["s2"], T["s3"]):
         if -0.1 <= t - ct < 0.15:
             g = max(g, 0.7)
-    if 19.6 <= t < 19.75:
+    if T["rsvp"] <= t < T["rsvp"] + 0.15:
         g = max(g, 0.8)
-    if 4.93 <= t < 5.12:  # glitch masuk dari intro ke judul (seperti referensi)
+    if T["title"] - 0.07 <= t < T["title"] + 0.12:  # glitch masuk dari intro ke judul (seperti referensi)
         g = max(g, 0.9)
     rgb = glitch(rgb, g, rng)
 
@@ -788,7 +810,7 @@ if __name__ == "__main__":
     enc = subprocess.Popen([
         "ffmpeg", "-v", "error", "-y",
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-        "-i", AUDIO, "-map", "0:v", "-map", "1:a", "-t", f"{DUR}",
+        "-i", AUDIO, "-map", "0:v", "-map", "1:a:0", "-t", f"{DUR}",
         "-af", f"afade=t=out:st={DUR - 0.8}:d=0.8",
         "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", OUT,

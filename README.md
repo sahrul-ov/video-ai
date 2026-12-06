@@ -11,6 +11,15 @@ Struktur folder proyek video AI:
 | `Artefak/` | Gambar preview & contact sheet selama proses edit |
 | `fonts/` | Font Russo One & Montserrat (lisensi SIL OFL) |
 
+## Proyek: Saturday Night Party
+
+Video: `Hasil/Saturday_Night_Party.mp4` (1080x1920, 20 detik, musik dari `Footage/Saturday/musik_23dtk.mov`).
+Bahan khusus ada di `Footage/Saturday/`.
+
+```
+VARIANT=saturday python3 render.py Footage Footage/Saturday/musik_23dtk.mov Hasil/Saturday_Night_Party.mp4
+```
+
 ## Proyek: Ladies Night Party
 
 Video final: `Hasil/Ladies_Night_Party.mp4` (1080x1920, 21 detik).
