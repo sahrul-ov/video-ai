@@ -24,14 +24,16 @@ ROOT = os.path.dirname(HERE)
 FONT_RSVP = os.path.join(ROOT, "fonts", "RussoOne-Regular.woff")
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "Hasil", "Friday_Night_Party_Baby_Chia.mp4")
 W, H, FPS = 1080, 1920, 30
-MUSIC_START = 16.16        # potongan lagu (detik) -> drop lagu jatuh di detik 5,57 video
-DUR = 42.0
+# susunan lagu (detik di file asli): mulai 12,44 (drop jatuh di detik 9,29 video), bagian drop kedua
+# diulang 16 ketukan (40,17-47,55) supaya video lebih panjang; sambungan tepat di ketukan.
+MUSIC_SEG = [(12.44, 47.55), (40.17, 47.55), (47.55, 61.0)]
+DUR = 55.5
 NF = int(DUR * FPS)
 
 # ---- timeline (semua di ketukan lagu, 129 BPM: 1 ketukan = 0,4645 dtk)
 BEAT = 0.4645
-T = dict(c2=1.86, c3=3.72, title=5.57, fly=7.39, land=9.24, pan=12.93, dlg=19.39, party=34.16, p2=36.02,
-         rsvp=37.85)
+T = dict(c2=1.904, c3=3.738, c4=5.573, c5=7.43, title=9.288, fly=12.957, land=14.791, spin=16.649,
+         pan=18.483, dlg=31.417, party=46.184, p2=48.042, p3=49.876, rsvp=51.734)
 # ================================================================ helpers
 def load(name):
     return Image.open(f"{FOOT}/{name}").convert("RGBA")
@@ -472,8 +474,10 @@ def decode(path, ss=0.0, t=None, size=(W, H), gray=False):
 print("decode video...")
 PARTY = f"{FOOT}/copy_8642634B-DC81-4765-8739-C6B2B88242C6.MOV"
 CLIPS = {  # (detik di video, detik sumber, durasi)
-    "o1": (0.0, 0.05, T["c2"]), "o2": (T["c2"], 2.1, T["c3"] - T["c2"]), "o3": (T["c3"], 16.2, T["title"] - T["c3"]),
-    "p1": (T["party"], 10.6, T["p2"] - T["party"]), "p2": (T["p2"], 18.3, T["rsvp"] - T["p2"]),
+    "o1": (0.0, 0.05, T["c2"]), "o2": (T["c2"], 2.1, T["c3"] - T["c2"]), "o3": (T["c3"], 4.6, T["c4"] - T["c3"]),
+    "o4": (T["c4"], 7.1, T["c5"] - T["c4"]), "o5": (T["c5"], 16.2, T["title"] - T["c5"]),
+    "p1": (T["party"], 10.6, T["p2"] - T["party"]), "p2": (T["p2"], 12.9, T["p3"] - T["p2"]),
+    "p3": (T["p3"], 18.3, T["rsvp"] - T["p3"]),
 }
 CLIP_FR = {k: decode(PARTY, ss, d + 0.2, (720, 1280)) for k, (_, ss, d) in CLIPS.items()}
 BG = decode(f"{FOOT}/Backgrond.mp4")
@@ -537,7 +541,15 @@ def compose(t, f, cam, ent=1.0):
     """ent: 0..1 animasi masuk elemen flyer (dipakai saat flyer pertama muncul)."""
     z, fx, fy = cam["z"], cam["fx"], cam["fy"]
     ox, oy = cam.get("ox", 0.0), cam.get("oy", 0.0)
-    out = layer_xform(bg_frame(f, 0.05), z, fx, fy, ox, oy, 0.5, overscan=1.06, fill_edges=True)
+    par = cam.get("par", 1.0)   # kekuatan parallax 3D (jarak kedalaman antar layer)
+
+    def X(im, k, **kw):
+        """Transform layer sesuai kedalaman; geser (ox,oy) relatif thd bidang talent -> parallax."""
+        kk = max(0.25, 1 + (k - 1) * par)
+        r = (kk - 1) / kk
+        return layer_xform(im, z, fx, fy, ox * r, oy * r, kk, **kw)
+
+    out = X(bg_frame(f, 0.05), 0.5, overscan=1.08, fill_edges=True)
     out = bokeh_bg(out, max(clamp((z - 1.05) / 0.6), cam.get("bokeh", 0)), t)
 
     def lay(im, k, dx=0.0, dy=0.0, a=1.0, blur=0.0):
@@ -551,7 +563,7 @@ def compose(t, f, cam, ent=1.0):
             im = with_alpha(im, a)
         if blur > 0.3:
             im = im.filter(ImageFilter.GaussianBlur(blur))
-        out.alpha_composite(layer_xform(im, z, fx, fy, ox, oy, k))
+        out.alpha_composite(X(im, k))
 
     te = t - T["fly"]
     p_orn = e_back(prog(te, 0.0, 0.5), 1.3) if ent < 1 else 1
@@ -574,7 +586,7 @@ def compose(t, f, cam, ent=1.0):
         paste(d, sg, sx + 300 * (1 - p_d), sy, a=clamp(p_d * 2))
         lay(d, 1.05)
     p_b = e_out(prog(te, 0.15, 0.6)) if ent < 1 else 1
-    lay(L_BOTTOM, 1.08, dy=520 * (1 - p_b))
+    lay(L_BOTTOM, 1.03, dy=520 * (1 - p_b))
     # nama Baby Chia: masuk flip 3D, lalu berputar 360 di ketukan tertentu
     p_n = e_back(prog(te, 0.95, 1.35), 1.5) if ent < 1 else 1
     if p_n > 0:
@@ -584,21 +596,21 @@ def compose(t, f, cam, ent=1.0):
         paste(n, nm, NAME_POS[0], NAME_POS[1], 0.6 + 0.4 * p_n, a=clamp(p_n * 2))
         lay(n, 1.1, a=cam.get("name_a", 1.0))
     sn = snow_layer(t, ox)
-    out.alpha_composite(layer_xform(sn, z, fx, fy, ox, oy, 1.3))
+    out.alpha_composite(X(sn, 1.3))
     return out
 
 
 # ================================================================ scene
 def scene_open(t, f):
     """Footage party (dipotong di ketukan) + animasi nama 'Baby Chia' di depan."""
-    for k in ("o3", "o2", "o1"):
+    for k in ("o5", "o4", "o3", "o2", "o1"):
         t0, _, d = CLIPS[k]
         if t >= t0:
             fr = CLIP_FR[k][min(int((t - t0) * FPS), len(CLIP_FR[k]) - 1)]
             break
     c = Image.fromarray(party_grade(np.asarray(up(fr)))).convert("RGBA")
     c.alpha_composite(snow_layer(t))
-    ni = int((t - 1.2) * FPS)   # nama masuk di detik 1,2
+    ni = int((t - T["c2"]) * FPS)   # nama masuk di ketukan cut ke-2
     if 0 <= ni:
         c.alpha_composite(luma_layer(NAME_IN[min(ni, len(NAME_IN) - 1)]))
     k = min(1.0, t / T["title"])
@@ -631,12 +643,14 @@ def scene_flyer(t, f):
     t0, tl, t1 = T["fly"], T["land"], T["pan"]
     pz = e_out(prog(t, t0, tl + 0.3))
     z = 1.28 - 0.28 * pz + 0.035 * prog(t, tl, t1)
-    spin_t = T["land"] + 4 * BEAT          # nama berputar 360 tepat di ketukan
+    spin_t = T["spin"]                     # nama berputar 360 tepat di ketukan
     spin = 360 * e_inout(prog(t, spin_t, spin_t + 0.55))
-    cam = dict(z=z, fx=0.5, fy=0.42 + 0.08 * pz, ox=30 * math.sin((t - t0) * 1.3),
+    # kamera mengorbit pelan -> layer bergeser beda kecepatan (parallax 3D)
+    orb_x, orb_y = math.sin((t - t0) * 0.9), math.cos((t - t0) * 0.7)
+    cam = dict(z=z, fx=0.5, fy=0.42 + 0.08 * pz, ox=110 * orb_x, oy=50 * orb_y, par=1.9,
                shine=prog(t, tl, tl + 0.9) if t < tl + 1 else prog(t, tl + 2.5, tl + 3.3), name_spin=spin)
     c = compose(t, f, cam, ent=0.0)
-    return c, dict(ry=-6 * (1 - pz) + 2.2 * math.sin((t - t0) * 1.4), rx=1.0 * math.sin(t * 1.9), leak=0.22)
+    return c, dict(ry=-6 * (1 - pz) - 2.6 * orb_x, rx=1.2 * orb_y, leak=0.22, over=1.04)
 
 
 # ---- zoom detail: wajah -> tanggal -> resident DJ -> alamat (pelan, kiri->kanan) -> lepas
@@ -644,13 +658,13 @@ P0, P1 = T["pan"], T["dlg"]
 _b = BEAT
 FACE = (0.495, 0.245)
 _ay = 0.905
-PAN_KEYS = [
-    (P0, 1.035, 0.5, 0.5),
-    (P0 + 1.5 * _b, 2.0, FACE[0] - 0.01, FACE[1]), (P0 + 2.5 * _b, 2.1, FACE[0] + 0.01, FACE[1]),
-    (P0 + 4 * _b, 2.0, DATE_C[0] + 0.01, DATE_C[1]), (P0 + 5 * _b, 2.05, DATE_C[0] - 0.01, DATE_C[1]),
-    (P0 + 6.5 * _b, 2.0, SIGN_C[0] - 0.01, SIGN_C[1]), (P0 + 7.5 * _b, 2.05, SIGN_C[0] + 0.01, SIGN_C[1]),
-    (P0 + 9 * _b, 1.5, 0.30, _ay), (P0 + 10 * _b, 1.5, 0.33, _ay),   # tahan: alamat terbaca
-    (P0 + 12.5 * _b, 1.5, 0.70, _ay),                                  # geser pelan ke kanan
+PAN_KEYS = [  # 28 ketukan (~13 dtk): tiap titik didekati pelan & kamera tetap melayang (tak berhenti)
+    (P0, 1.04, 0.5, 0.5),
+    (P0 + 2.5 * _b, 1.95, FACE[0] - 0.015, FACE[1] + 0.005), (P0 + 5 * _b, 2.12, FACE[0] + 0.015, FACE[1]),
+    (P0 + 7.5 * _b, 2.0, DATE_C[0] + 0.015, DATE_C[1]), (P0 + 10 * _b, 2.1, DATE_C[0] - 0.01, DATE_C[1] - 0.01),
+    (P0 + 12.5 * _b, 2.0, SIGN_C[0] - 0.015, SIGN_C[1]), (P0 + 15 * _b, 2.1, SIGN_C[0] + 0.01, SIGN_C[1] - 0.01),
+    (P0 + 17.5 * _b, 1.45, 0.31, _ay), (P0 + 19.5 * _b, 1.47, 0.35, _ay),   # tahan: alamat terbaca
+    (P0 + 24.5 * _b, 1.45, 0.69, _ay),                                        # geser pelan ke kanan
     (P1, 1.0, 0.5, 0.5),
 ]
 
@@ -678,7 +692,7 @@ def _spline(t):
 
 
 def pan_at(t):
-    ks = [_spline(t + d) for d in np.linspace(-0.2, 0.2, 9)]   # perhalus akselerasi
+    ks = [_spline(t + d) for d in np.linspace(-0.32, 0.32, 13)]   # perhalus akselerasi
     z, fx, fy = (sum(k[i] for k in ks) / len(ks) for i in range(3))
     fx, fy = cam_clamp(z, fx, fy)
     return z, fx, fy
@@ -689,16 +703,21 @@ def scene_pan(t, f):
     z2, fx2, fy2 = pan_at(t + 0.04)
     vx, vy = (fx2 - fx) / 0.04, (fy2 - fy) / 0.04
     sp = min(1.0, math.hypot(vx, vy) / 0.5)
-    cam = dict(z=z, fx=fx, fy=fy, ox=-260 * vx * z / 2, oy=-160 * vy * z / 2, bokeh=1.0 + 0.6 * sp,
-               dof=0.5 + 0.8 * sp, name_a=1 - clamp((z - 1.1) / 0.3))   # nama disembunyikan saat zoom detail
+    orb_x, orb_y = math.sin((t - P0) * 0.8), math.cos((t - P0) * 0.6)
+    # parallax 3D: geser kamera (arah gerak + orbit pelan) -> layer dekat bergeser lebih jauh dari layer belakang
+    cam = dict(z=z, fx=fx, fy=fy, ox=-520 * vx + 90 * orb_x, oy=-320 * vy + 45 * orb_y, par=2.0,
+               bokeh=1.0 + 0.6 * sp, dof=0.6 + 0.8 * sp,
+               name_a=1 - clamp((z - 1.1) / 0.3))   # nama disembunyikan saat zoom detail
     c = compose(t, f, cam)
-    return c, dict(ry=max(-8, min(8, -11 * vx)) + 1.0 * math.sin((t - P0) * 1.6),
-                   rx=max(-6, min(6, 9 * vy)) + 0.5 * math.cos(t * 1.3), leak=0.18)
+    return c, dict(ry=max(-8, min(8, -11 * vx)) - 2.0 * orb_x,
+                   rx=max(-6, min(6, 9 * vy)) + 0.8 * orb_y, leak=0.18, over=1.03)
 
 
 def scene_framed(t, f, rgb_inner, name=True):
     """Video (dialog / party) di dalam frame flyer layar biru + nama Baby Chia animasi."""
-    c = Image.fromarray(rgb_inner).convert("RGBA")
+    inner = Image.fromarray(rgb_inner).resize((int(W * 1.08), int(H * 1.08)), Image.BILINEAR)
+    dx, dy = 40 * (1 + math.sin(t * 0.8)), 77 * (0.5 + 0.5 * math.cos(t * 0.6))
+    c = inner.crop((int(dx), int(dy), int(dx) + W, int(dy) + H)).convert("RGBA")
     c.alpha_composite(frame_overlay(f))
     if name:
         ni = int((t - T["dlg"]) * FPS) % len(NAME_LOOP)
@@ -713,11 +732,11 @@ def scene_dialog(t, f):
     inner = np.asarray(up(DIALOG[i]))
     c = scene_framed(t, f, inner)
     pi = e_out(prog(t, T["dlg"], T["dlg"] + 0.5))
-    return c, dict(ry=-10 * (1 - pi) + 1.2 * math.sin(t * 1.1), rx=0.6 * math.sin(t * 1.5), leak=0.12)
+    return c, dict(ry=-10 * (1 - pi) - 2.2 * math.sin(t * 0.8), rx=0.9 * math.cos(t * 0.6), leak=0.12)
 
 
 def scene_party(t, f):
-    k = "p2" if t >= T["p2"] else "p1"
+    k = "p3" if t >= T["p3"] else ("p2" if t >= T["p2"] else "p1")
     t0 = CLIPS[k][0]
     fr = CLIP_FR[k][min(int((t - t0) * FPS), len(CLIP_FR[k]) - 1)]
     c = scene_framed(t, f, party_grade(np.asarray(up(fr)), 0.3))
@@ -764,7 +783,7 @@ def scene_rsvp(t, f):
     return c, dict(rx=1.0 * math.sin(t * 1.8), ry=1.5 * math.sin(t * 1.2), leak=0.2)
 
 
-CUTS = [T[k] for k in ("c2", "c3", "title", "fly", "dlg", "party", "p2", "rsvp")]
+CUTS = [T[k] for k in ("c2", "c3", "c4", "c5", "title", "fly", "dlg", "party", "p2", "p3", "rsvp")]
 BIG_CUTS = {T["title"], T["fly"], T["dlg"], T["party"], T["rsvp"]}
 
 
@@ -791,7 +810,7 @@ def render(f):
         if 0 <= t - ct < 0.25:
             punch = 0.07 * (1 - e_out((t - ct) / 0.25))
     ry, rx = fx.get("ry", 0.0), fx.get("rx", 0.0)
-    over = 1.0 + 0.0125 * abs(ry) + 0.022 * abs(rx)
+    over = max(fx.get("over", 1.0), 1.0 + 0.0125 * abs(ry) + 0.022 * abs(rx))
     img = rotate3d(img, ry, rx, over + punch)
     if fx.get("blur", 0) > 0.5:
         img = img.filter(ImageFilter.GaussianBlur(fx["blur"]))
@@ -832,8 +851,13 @@ def build_audio(path):
     n = int(DUR * SR)
     tt = np.arange(n) / SR
     mus = np.zeros((n, 2))
-    m = load_audio(f"{FOOT}/musik.wav", MUSIC_START, DUR)
-    mus[:len(m)] = m[:n]
+    parts = [load_audio(f"{FOOT}/musik.wav", a, b - a) for a, b in MUSIC_SEG]
+    xf = int(0.02 * SR)   # crossfade 20 ms di sambungan
+    m = parts[0]
+    for q in parts[1:]:
+        r = np.linspace(0, 1, xf)[:, None]
+        m = np.concatenate([m[:-xf], m[-xf:] * (1 - r) + q[:xf] * r, q[xf:]])
+    mus[:min(n, len(m))] = m[:n]
     # musik turun (ducking) saat Baby Chia bicara
     d0, d1 = T["dlg"], T["party"]
     duck = 1 - 0.68 * np.clip(np.minimum((tt - (d0 - 0.15)) / 0.3, ((d1 + 0.1) - tt) / 0.3), 0, 1)
@@ -856,8 +880,8 @@ def build_audio(path):
     def whoosh_to(t_hit, dur=0.55, gain=0.45, bright=1.0, seed=0):
         add(sfx_whoosh(dur, 0.8, np.random.default_rng(seed), bright), t_hit - 0.8 * dur, gain)
 
-    add(sfx_chime(2.0, np.random.default_rng(7)), 1.2, 0.25)                 # nama muncul
-    for i, ct in enumerate((T["c2"], T["c3"])):
+    add(sfx_chime(2.0, np.random.default_rng(7)), T["c2"], 0.25)             # nama muncul
+    for i, ct in enumerate((T["c2"], T["c3"], T["c4"], T["c5"])):
         whoosh_to(ct, 0.5, 0.35, seed=1 + i)
     add(sfx_riser(1.8), T["title"] - 1.8, 0.3)
     add(sfx_impact(1.6, 60, 30), T["title"], 0.85)                           # DROP
@@ -865,13 +889,13 @@ def build_audio(path):
     whoosh_to(T["fly"], 0.6, 0.45, seed=6)
     add(sfx_impact(1.0, 72, 38), T["fly"], 0.5)
     add(sfx_chime(2.2, np.random.default_rng(8)), T["fly"] + 0.95, 0.22)     # nama di flyer
-    whoosh_to(T["land"] + 4 * BEAT + 0.3, 0.6, 0.3, 1.2, seed=9)             # nama berputar
+    whoosh_to(T["spin"] + 0.3, 0.6, 0.3, 1.2, seed=9)                         # nama berputar
     whoosh_to(T["pan"] + 0.5, 0.7, 0.35, seed=10)
     for j, (ta, *_) in enumerate(PAN_KEYS[1:-1]):
         tb = PAN_KEYS[j + 2][0]
         if tb - ta > 0.6 and j % 2 == 1:
             whoosh_to((ta + tb) / 2, 0.7, 0.22, 0.7, seed=20 + j)
-    for i, ct in enumerate((T["dlg"], T["party"], T["p2"], T["rsvp"])):
+    for i, ct in enumerate((T["dlg"], T["party"], T["p2"], T["p3"], T["rsvp"])):
         whoosh_to(ct, 0.6, 0.42 if ct != T["dlg"] else 0.3, seed=30 + i)
         add(sfx_impact(0.9, 70, 38, np.random.default_rng(40 + i)), ct, 0.45 if ct != T["dlg"] else 0.3)
     add(sfx_chime(2.0, np.random.default_rng(50)), T["rsvp"] + 0.45, 0.2)
