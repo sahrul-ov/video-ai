@@ -48,7 +48,7 @@ python3 BabyCia/render_babycia.py BabyCia/Hasil/Friday_Night_Party_Baby_Chia.mp4
 
 Lagu: file asli detik 12,44-47,55, lalu bagian drop kedua (40,17-47,55) diulang 16 ketukan, lalu 47,55-selesai.
 Susunan (mengikuti video contoh, semua cut di ketukan lagu 129 BPM):
-- 0-9,3: footage party (5 potongan) + animasi nama "Baby Chia", filter merah-emas + salju
+- 0-9,7: footage party (5 potongan) + animasi nama "Baby Chia", filter merah-emas + salju
 - 9,7: drop lagu: judul FRIDAY Night Party raksasa melintas kiri->kanan, latar bokeh, lalu mendarat
 - 13,0: flyer tersusun berlapis 3D; 14,8-18,5 flyer penuh dengan kamera mengorbit (parallax 3D)
 - 18,5-31,4: zoom halus + parallax 3D: wajah -> tanggal -> Resident DJ -> alamat (ditahan lalu digeser pelan)
