@@ -53,6 +53,7 @@ Susunan (mengikuti video contoh, semua cut di ketukan lagu 129 BPM):
 - 13,0: flyer tersusun berlapis 3D; 14,8-18,5 flyer penuh dengan kamera mengorbit (parallax 3D)
 - 18,5-31,4: zoom halus + parallax 3D: wajah -> tanggal -> Resident DJ -> alamat (ditahan lalu digeser pelan)
 - 31,4-46,2: video dialog di dalam frame flyer (layar biru di-key) + nama animasi; suara Baby Chia, musik diturunkan
-- 46,2: footage party di dalam frame (3 potongan)
-- 51,7: RSVP chrome 3D
+- 46,2: footage party di dalam frame (2 potongan)
+- 49,9: ending seperti video contoh ending (flyer `11_1FGIZ.MP4`: elemen diam, latar zoom pelan, hiasan berayun);
+  52,2: nomor reservasi ditampilkan besar di baris bawah flyer
 - efek suara transisi (whoosh, impact, riser, chime) disintesis di skrip

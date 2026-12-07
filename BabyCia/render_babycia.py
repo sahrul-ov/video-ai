@@ -33,7 +33,7 @@ NF = int(DUR * FPS)
 # ---- timeline (semua di ketukan lagu, 129 BPM: 1 ketukan = 0,4645 dtk)
 BEAT = 0.4645
 T = dict(c2=1.904, c3=3.738, c4=5.573, c5=7.43, title=9.288, fly=12.957, land=14.791, spin=16.649,
-         pan=18.483, dlg=31.417, party=46.184, p2=48.042, p3=49.876, rsvp=51.734)
+         pan=18.483, dlg=31.417, party=46.184, p2=48.042, rsvp=49.876, rsvp_bar=52.207)
 # ================================================================ helpers
 def load(name):
     return Image.open(f"{FOOT}/{name}").convert("RGBA")
@@ -476,8 +476,7 @@ PARTY = f"{FOOT}/copy_8642634B-DC81-4765-8739-C6B2B88242C6.MOV"
 CLIPS = {  # (detik di video, detik sumber, durasi)
     "o1": (0.0, 0.05, T["c2"]), "o2": (T["c2"], 2.1, T["c3"] - T["c2"]), "o3": (T["c3"], 4.6, T["c4"] - T["c3"]),
     "o4": (T["c4"], 7.1, T["c5"] - T["c4"]), "o5": (T["c5"], 16.2, T["title"] - T["c5"]),
-    "p1": (T["party"], 10.6, T["p2"] - T["party"]), "p2": (T["p2"], 12.9, T["p3"] - T["p2"]),
-    "p3": (T["p3"], 18.3, T["rsvp"] - T["p3"]),
+    "p1": (T["party"], 10.6, T["p2"] - T["party"]), "p2": (T["p2"], 18.3, T["rsvp"] - T["p2"]),
 }
 CLIP_FR = {k: decode(PARTY, ss, d + 0.2, (720, 1280)) for k, (_, ss, d) in CLIPS.items()}
 BG = decode(f"{FOOT}/Backgrond.mp4")
@@ -736,54 +735,80 @@ def scene_dialog(t, f):
 
 
 def scene_party(t, f):
-    k = "p3" if t >= T["p3"] else ("p2" if t >= T["p2"] else "p1")
+    k = "p2" if t >= T["p2"] else "p1"
     t0 = CLIPS[k][0]
     fr = CLIP_FR[k][min(int((t - t0) * FPS), len(CLIP_FR[k]) - 1)]
     c = scene_framed(t, f, party_grade(np.asarray(up(fr)), 0.3))
     return c, dict(ry=2 * math.sin(t * 1.6), rx=0.8 * math.sin(t * 2), leak=0.22)
 
 
-RSVP_NUMBERS = ["0878-6482-9147", "0813-8748-0731", "0813-1121-3053", "0812-8579-2938", "0856-9516-8292"]
-_probe = ImageFont.truetype(FONT_RSVP, 100).getlength(RSVP_NUMBERS[0])
-RS_NUMS = [chrome_text(n, int(100 * 820 / _probe)) for n in RSVP_NUMBERS]
-_p1 = ImageFont.truetype(FONT_RSVP, 100).getlength("INFINITE SIGNATURE")
-RS_HEAD1 = chrome_text("INFINITE SIGNATURE", int(100 * 860 / _p1))
-RS_HEAD2 = chrome_text("RSVP", 190)
+# ---- ending: flyer seperti video contoh (11_1FGIZ.MP4: semua elemen diam di posisinya, latar zoom pelan,
+#      bola hiasan berayun), lalu nomor reservasi diperbesar di baris bawah supaya mudah dibaca
+END_V = decode(f"{FOOT}/11_1FGIZ.MP4")
+FONT_XB = os.path.join(ROOT, "fonts", "Montserrat-ExtraBold.woff")
+
+
+def make_rsvp_bar():
+    w, h = 1060, 118
+    bar = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    yy = np.linspace(0, 1, h)[:, None]
+    body = np.zeros((h, w, 4), np.uint8)
+    body[..., 0] = (150 - 70 * yy).astype(np.uint8)
+    body[..., 1] = (8 + 0 * yy).astype(np.uint8)
+    body[..., 2] = (18 - 6 * yy).astype(np.uint8)
+    m = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(m).rounded_rectangle((0, 0, w - 1, h - 1), 26, fill=255)
+    body[..., 3] = np.asarray(m)
+    bar.alpha_composite(Image.fromarray(body, "RGBA"))
+    d = ImageDraw.Draw(bar)
+    for i, col in enumerate(((255, 214, 120), (190, 140, 50))):   # bingkai emas 2 lapis
+        d.rounded_rectangle((2 + i * 3, 2 + i * 3, w - 3 - i * 3, h - 3 - i * 3), 26 - i * 3, outline=col + (255,),
+                            width=3 if i == 0 else 1)
+    f1 = ImageFont.truetype(FONT_XB, 30)
+    lab = "MORE INFO & RESERVASI"
+    d.text(((w - d.textlength(lab, font=f1)) / 2, 10), lab, font=f1, fill=(255, 214, 120, 255))
+    num = "0813-8748-0731  |  0813-1121-3053"
+    sz = 60
+    while ImageFont.truetype(FONT_XB, sz).getlength(num) > w - 70:
+        sz -= 1
+    f2 = ImageFont.truetype(FONT_XB, sz)
+    tx = (w - f2.getlength(num)) / 2
+    d.text((tx + 3, 47 + 3), num, font=f2, fill=(40, 0, 5, 200))
+    d.text((tx, 47), num, font=f2, fill=(255, 255, 255, 255))
+    g = Image.new("RGBA", (w + 80, h + 80), (255, 170, 60, 0))
+    gm = Image.new("L", g.size, 0)
+    gm.paste(m, (40, 40))
+    g.putalpha(gm.filter(ImageFilter.GaussianBlur(18)).point(lambda v: int(v * 0.55)))
+    g.alpha_composite(bar, (40, 40))
+    return g
+
+
+RSVP_BAR = make_rsvp_bar()
+RSVP_BAR_Y = 1853   # menutupi baris RSVP kecil di flyer (di antara 2 garis emas)
 
 
 def scene_rsvp(t, f):
-    R0 = T["rsvp"]
-    c = layer_xform(bg_frame(f, 0.55), 1.0 + 0.05 * prog(t, R0, DUR), 0.5, 0.5, 0, 0, 0.5, overscan=1.1,
-                    fill_edges=True)
-    c = bokeh_bg(c, 0.8, t)
-    card = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    fy_ = 6 * math.sin(t * 2.2)
-    p1 = e_out(prog(t, R0, R0 + 0.4))
-    if p1 > 0:
-        im = card3d(shine(RS_HEAD1, prog(t, R0 + 0.9, R0 + 1.4)), rx=-100 * (1 - p1), persp=2.2)
-        paste(card, im, W // 2, 520 - 140 * (1 - p1) + fy_, a=clamp(p1 * 2))
-    p2 = prog(t, R0 + 0.22, R0 + 0.48)
-    if p2 > 0:
-        sc = 3.0 - 2.0 * e_in(p2) if p2 < 1 else 1.0 + 0.04 * math.exp(-(t - R0 - 0.48) * 9) * math.cos((t - R0 - 0.48) * 40)
-        shake = 14 * math.exp(-(t - R0 - 0.48) * 10) * math.sin((t - R0 - 0.48) * 70) if t > R0 + 0.48 else 0
-        paste(card, shine(RS_HEAD2, prog(t, R0 + 1.0, R0 + 1.5)), W // 2 + shake, 690 + fy_, sc, a=clamp(p2 * 3))
-    for i, im in enumerate(RS_NUMS):
-        ti = R0 + 0.45 + 0.1 * i
-        pi = e_back(prog(t, ti, ti + 0.38), 1.4)
-        if pi <= 0:
-            continue
-        d = -1 if i % 2 == 0 else 1
-        im2 = card3d(shine(im, prog(t, R0 + 1.15 + 0.06 * i, R0 + 1.55 + 0.06 * i)), ry=d * 75 * (1 - pi), persp=2.0)
-        paste(card, im2, W // 2 + d * 650 * (1 - pi), 860 + i * 132 + fy_, a=clamp(prog(t, ti, ti + 0.15)))
-    c.alpha_composite(card)
-    c.alpha_composite(L_ORN)
-    c.alpha_composite(L_BOTTOM)
-    paste(c, LOGO, W // 2, 62 + LOGO.height // 2)
+    R0, RB = T["rsvp"], T["rsvp_bar"]
+    i = min(int((t - R0) * FPS * 0.88), len(END_V) - 1)   # 5 dtk animasi flyer direntang ke sisa durasi
+    c = Image.fromarray(END_V[i]).convert("RGBA")
+    p = e_out(prog(t, R0, R0 + 0.6))
+    if p < 1:   # masuk: kamera mundur dari dekat
+        c = layer_xform(c, 1.15 - 0.15 * p, 0.5, 0.45, 0, 0, 1.0)
     c.alpha_composite(snow_layer(t))
-    return c, dict(rx=1.0 * math.sin(t * 1.8), ry=1.5 * math.sin(t * 1.2), leak=0.2)
+    pb = prog(t, RB, RB + 0.45)
+    if pb > 0:
+        wx = e_out(clamp(pb / 0.6))                       # bar membuka dari tengah
+        bar = RSVP_BAR
+        bar = bar.resize((max(2, int(bar.width * wx)), bar.height), Image.BILINEAR)
+        bar = shine(bar, prog(t, RB + 0.5, RB + 1.3))
+        k = (t - RB) / BEAT
+        pulse = 1 + 0.018 * math.exp(-((k % 2) * 3)) if t > RB + 0.45 else 1   # denyut tiap 2 ketukan
+        sc = (0.85 + 0.15 * e_back(pb, 1.8)) * pulse
+        paste(c, bar, W // 2, RSVP_BAR_Y, sc, a=clamp(pb * 3))
+    return c, dict(ry=-5 * (1 - p), leak=0.15)
 
 
-CUTS = [T[k] for k in ("c2", "c3", "c4", "c5", "title", "fly", "dlg", "party", "p2", "p3", "rsvp")]
+CUTS = [T[k] for k in ("c2", "c3", "c4", "c5", "title", "fly", "dlg", "party", "p2", "rsvp")]
 BIG_CUTS = {T["title"], T["fly"], T["dlg"], T["party"], T["rsvp"]}
 
 
@@ -822,14 +847,14 @@ def render(f):
     for ct in BIG_CUTS:
         if 0 <= t - ct < 0.45:
             fl = 1.0 - (t - ct) / 0.45
-    rgb = light_fx(rgb, t, fx.get("leak", 0.0), fl * 0.9, 0.2 if t < T["rsvp"] else 0.45)
+    rgb = light_fx(rgb, t, fx.get("leak", 0.0), fl * 0.9, 0.2)
     fla = 0.0
     for ct in CUTS:
         if 0 <= t - ct < 0.12:
             fla = (0.55 if ct in BIG_CUTS else 0.35) * (1 - (t - ct) / 0.12)
     rgb = flash(rgb, fla)
     g = 0.0
-    for ct in (T["title"], T["party"], T["rsvp"]):
+    for ct in (T["title"], T["party"]):
         if -0.07 <= t - ct < 0.13:
             g = 0.85
     rgb = glitch(rgb, g, random.Random(f))
@@ -895,10 +920,12 @@ def build_audio(path):
         tb = PAN_KEYS[j + 2][0]
         if tb - ta > 0.6 and j % 2 == 1:
             whoosh_to((ta + tb) / 2, 0.7, 0.22, 0.7, seed=20 + j)
-    for i, ct in enumerate((T["dlg"], T["party"], T["p2"], T["p3"], T["rsvp"])):
+    for i, ct in enumerate((T["dlg"], T["party"], T["p2"], T["rsvp"])):
         whoosh_to(ct, 0.6, 0.42 if ct != T["dlg"] else 0.3, seed=30 + i)
         add(sfx_impact(0.9, 70, 38, np.random.default_rng(40 + i)), ct, 0.45 if ct != T["dlg"] else 0.3)
-    add(sfx_chime(2.0, np.random.default_rng(50)), T["rsvp"] + 0.45, 0.2)
+    add(sfx_chime(2.0, np.random.default_rng(50)), T["rsvp"] + 0.1, 0.2)
+    whoosh_to(T["rsvp_bar"], 0.45, 0.3, 1.2, seed=60)                        # nomor reservasi muncul
+    add(sfx_chime(1.6, np.random.default_rng(61)), T["rsvp_bar"], 0.22)
 
     out = mus + fx[:n] * 1.2
     out *= np.clip((DUR - tt) / 1.0, 0, 1)[:, None]          # fade akhir
