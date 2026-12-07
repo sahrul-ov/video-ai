@@ -27,13 +27,14 @@ W, H, FPS = 1080, 1920, 30
 # susunan lagu (detik di file asli): mulai 12,44 (drop jatuh di detik 9,29 video), bagian drop kedua
 # diulang 16 ketukan (40,17-47,55) supaya video lebih panjang; sambungan tepat di ketukan.
 MUSIC_SEG = [(12.44, 47.55), (40.17, 47.55), (47.55, 61.0)]
-DUR = 55.5
+DUR = 55.8
 NF = int(DUR * FPS)
 
 # ---- timeline (semua di ketukan lagu, 129 BPM: 1 ketukan = 0,4645 dtk)
 BEAT = 0.4645
-T = dict(c2=1.904, c3=3.738, c4=5.573, c5=7.43, title=9.288, fly=12.957, land=14.791, spin=16.649,
-         pan=18.483, dlg=31.417, party=46.184, p2=48.042, p3=49.876, rsvp=51.734)
+# (dicocokkan ke hentakan lagu: drop kena di 9,71; hentakan kuat bagian akhir di 48,47 / 50,32 / 52,17)
+T = dict(c2=1.904, c3=3.738, c4=5.573, c5=7.43, title=9.71, fly=12.957, land=14.791, spin=16.649,
+         pan=18.483, dlg=31.417, party=46.45, p2=48.47, p3=50.32, rsvp=52.17)
 # ================================================================ helpers
 def load(name):
     return Image.open(f"{FOOT}/{name}").convert("RGBA")
@@ -715,8 +716,9 @@ def scene_pan(t, f):
 
 def scene_framed(t, f, rgb_inner, name=True):
     """Video (dialog / party) di dalam frame flyer layar biru + nama Baby Chia animasi."""
-    inner = Image.fromarray(rgb_inner).resize((int(W * 1.08), int(H * 1.08)), Image.BILINEAR)
-    dx, dy = 40 * (1 + math.sin(t * 0.8)), 77 * (0.5 + 0.5 * math.cos(t * 0.6))
+    inner = Image.fromarray(rgb_inner).resize((int(W * 1.14), int(H * 1.14)), Image.BILINEAR)
+    # video dalam frame dinaikkan (~110 px) + bergeser pelan berlawanan dgn frame (parallax)
+    dx, dy = 75 + 40 * math.sin(t * 0.8), 228 + 25 * math.cos(t * 0.6)
     c = inner.crop((int(dx), int(dy), int(dx) + W, int(dy) + H)).convert("RGBA")
     c.alpha_composite(frame_overlay(f))
     if name:
@@ -775,10 +777,7 @@ def scene_rsvp(t, f):
         d = -1 if i % 2 == 0 else 1
         im2 = card3d(shine(im, prog(t, R0 + 1.15 + 0.06 * i, R0 + 1.55 + 0.06 * i)), ry=d * 75 * (1 - pi), persp=2.0)
         paste(card, im2, W // 2 + d * 650 * (1 - pi), 860 + i * 132 + fy_, a=clamp(prog(t, ti, ti + 0.15)))
-    c.alpha_composite(card)
-    c.alpha_composite(L_ORN)
-    c.alpha_composite(L_BOTTOM)
-    paste(c, LOGO, W // 2, 62 + LOGO.height // 2)
+    c.alpha_composite(card)   # ending: hanya tulisan INFINITE SIGNATURE, RSVP, lalu nomor
     c.alpha_composite(snow_layer(t))
     return c, dict(rx=1.0 * math.sin(t * 1.8), ry=1.5 * math.sin(t * 1.2), leak=0.2)
 
