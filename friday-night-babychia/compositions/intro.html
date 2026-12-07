@@ -1,0 +1,78 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #000;
+    }
+    #root .cam {
+      position: absolute;
+      inset: 0;
+    }
+    #root video {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1080px;
+      height: 1920px;
+      object-fit: cover;
+    }
+    #in-shade {
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(180deg, rgba(0, 0, 0, 0.35) 0%, rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, 0) 55%, rgba(40, 0, 0, 0.55) 100%);
+      z-index: 5;
+    }
+    #in-logo-wrap {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1080px;
+      height: 1920px;
+      z-index: 6;
+      mix-blend-mode: screen;
+    }
+  </style>
+  <div id="root" data-composition-id="intro" data-width="1080" data-height="1920">
+    <div class="cam" id="in-cam1">
+      <video id="in-c1" class="clip" src="assets/dj.mp4" data-start="0" data-duration="1.367" data-media-start="0.3" muted playsinline></video>
+    </div>
+    <div class="cam" id="in-cam2">
+      <video id="in-c2" class="clip" src="assets/dj.mp4" data-start="1.367" data-duration="0.933" data-media-start="4.0" muted playsinline></video>
+    </div>
+    <div class="cam" id="in-cam3">
+      <video id="in-c3" class="clip" src="assets/dj.mp4" data-start="2.3" data-duration="0.9" data-media-start="7.6" muted playsinline></video>
+    </div>
+    <div class="cam" id="in-cam4">
+      <video id="in-c4" class="clip" src="assets/dj.mp4" data-start="3.2" data-duration="1.4" data-media-start="15.4" muted playsinline></video>
+    </div>
+    <div id="in-shade"></div>
+    <div id="in-logo-wrap" data-motion-blur="off">
+      <video id="in-logo" class="clip" src="assets/logo-intro.mp4" data-start="1.367" data-duration="3.233" data-media-start="0" muted playsinline></video>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // Setiap potongan masuk sedikit besar lalu mengendap (punch-in halus)
+    const punch = (sel, t, from, dur, rot) => {
+      tl.fromTo(sel, { scale: from, rotation: rot || 0 }, { scale: 1, rotation: 0, duration: dur, ease: "expo.out" }, t);
+    };
+    punch("#in-cam1", 0, 1.18, 1.3);
+    punch("#in-cam2", 1.367, 1.14, 0.9, -1.5);
+    punch("#in-cam3", 2.3, 1.14, 0.9, 1.5);
+    punch("#in-cam4", 3.2, 1.12, 1.1);
+    // Kamera akhir dipercepat masuk ke scene judul (zoom-through)
+    tl.to("#in-cam4", { scale: 1.45, duration: 0.3, ease: "power3.in" }, 4.3);
+
+    // Logo nama: muncul dengan pop, ikut detak pada beat
+    tl.fromTo("#in-logo-wrap", { opacity: 0, scale: 1.25, y: 330 }, { opacity: 1, scale: 1, y: 330, duration: 0.5, ease: "expo.out" }, 1.367);
+    [2.3, 3.2].forEach((t) => {
+      tl.fromTo("#in-logo-wrap", { scale: 1.08 }, { scale: 1, duration: 0.4, ease: "expo.out", immediateRender: false }, t);
+    });
+    tl.to("#in-logo-wrap", { scale: 1.6, opacity: 0, duration: 0.35, ease: "power3.in" }, 4.25);
+
+    window.__timelines["intro"] = tl;
+  </script>
+</template>

@@ -1,0 +1,89 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #12040a;
+    }
+    #ti-bgwrap {
+      position: absolute;
+      inset: 0;
+    }
+    #ti-bg {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1080px;
+      height: 1920px;
+      object-fit: cover;
+    }
+    #ti-glow {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse at 50% 40%, rgba(255, 196, 92, 0.25) 0%, rgba(0, 0, 0, 0) 55%),
+        linear-gradient(180deg, rgba(20, 0, 4, 0.55) 0%, rgba(20, 0, 4, 0.15) 45%, rgba(30, 0, 0, 0.7) 100%);
+    }
+    #ti-text {
+      position: absolute;
+      left: 40px;
+      top: 560px;
+      width: 1000px;
+    }
+    #ti-text img {
+      width: 1000px;
+      display: block;
+    }
+    #ti-model {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1080px;
+      height: 1920px;
+    }
+    #ti-model img {
+      width: 1080px;
+      height: 1920px;
+      display: block;
+    }
+  </style>
+  <div id="root" data-composition-id="title" data-width="1080" data-height="1920">
+    <div id="ti-bgwrap">
+      <video id="ti-bg" class="clip" src="assets/bg-tree.mp4" data-start="0" data-duration="3.233" data-media-start="0" muted playsinline></video>
+    </div>
+    <div id="ti-glow"></div>
+    <div id="ti-text"><img src="assets/title-big.png" alt="Friday Night Party" /></div>
+    <div id="ti-model"><img src="assets/model.png" alt="Baby Chia" /></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+
+    // Latar: pelan mendorong maju sepanjang scene
+    tl.fromTo("#ti-bgwrap", { scale: 1.35 }, { scale: 1.1, duration: 3.233, ease: "power2.out" }, 0);
+
+    // Judul: datang dari sangat besar, menyapu kanan → kiri, lalu mengendap
+    tl.fromTo(
+      "#ti-text",
+      { scale: 3.4, x: 900, y: 120, rotation: -6 },
+      { scale: 1.05, x: 0, y: 0, rotation: 0, duration: 1.15, ease: "expo.out" },
+      0,
+    );
+    // Saat model masuk, judul naik ke atas memberi ruang
+    tl.to("#ti-text", { y: -440, scale: 0.95, duration: 0.9, ease: "power3.inOut" }, 1.4);
+
+    // Model masuk dari kanan (beat 13 ≈ 1.39 s lokal)
+    tl.fromTo(
+      "#ti-model",
+      { x: 520, y: 120, scale: 1.12, opacity: 0 },
+      { x: 0, y: 60, scale: 1, opacity: 1, duration: 1.0, ease: "expo.out" },
+      1.39,
+    );
+
+    // Keluar: zoom-through ke poster
+    tl.to("#ti-text", { scale: 1.6, y: -700, opacity: 0, duration: 0.33, ease: "power3.in" }, 2.9);
+    tl.to("#ti-model", { scale: 1.25, opacity: 0, duration: 0.33, ease: "power3.in" }, 2.9);
+
+    window.__timelines["title"] = tl;
+  </script>
+</template>

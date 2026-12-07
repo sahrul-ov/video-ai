@@ -1,0 +1,130 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #12040a;
+      font-family: "Montserrat", sans-serif;
+    }
+    #ou-bgwrap {
+      position: absolute;
+      inset: 0;
+    }
+    #ou-bg {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1080px;
+      height: 1920px;
+      object-fit: cover;
+    }
+    #ou-shade {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse at 50% 50%, rgba(40, 0, 6, 0.55) 0%, rgba(15, 0, 3, 0.88) 70%),
+        linear-gradient(180deg, rgba(0, 0, 0, 0.3), rgba(30, 0, 0, 0.6));
+    }
+    #ou-content {
+      position: absolute;
+      left: 130px;
+      top: 340px;
+      width: 740px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+    #ou-infinite {
+      width: 640px;
+      display: block;
+    }
+    #ou-name {
+      width: 270px;
+      display: block;
+      margin-top: 30px;
+    }
+    .gold {
+      background: linear-gradient(180deg, #fff6d6 0%, #f7d27a 40%, #c98a2b 75%, #ffe3a0 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    #ou-date {
+      margin-top: 36px;
+      font-size: 52px;
+      font-weight: 900;
+      font-style: italic;
+      letter-spacing: 0.02em;
+    }
+    #ou-rule {
+      width: 680px;
+      height: 4px;
+      margin-top: 40px;
+      background: linear-gradient(90deg, rgba(201, 138, 43, 0), #f7d27a 20%, #fff2c4 50%, #f7d27a 80%, rgba(201, 138, 43, 0));
+    }
+    #ou-rsvp {
+      margin-top: 40px;
+      font-size: 40px;
+      font-weight: 700;
+      font-style: italic;
+      color: #fff;
+      letter-spacing: 0.06em;
+    }
+    .ou-phone {
+      margin-top: 18px;
+      font-size: 68px;
+      font-weight: 900;
+      font-style: italic;
+      line-height: 1.1;
+    }
+    #ou-addr {
+      margin-top: 44px;
+      font-size: 28px;
+      font-weight: 700;
+      font-style: italic;
+      color: #fff;
+      line-height: 1.35;
+      opacity: 0.92;
+    }
+  </style>
+  <div id="root" data-composition-id="outro" data-width="1080" data-height="1920">
+    <div id="ou-bgwrap">
+      <video id="ou-bg" class="clip" src="assets/bg-tree.mp4" data-start="0" data-duration="5.066" data-media-start="0" muted playsinline></video>
+    </div>
+    <div id="ou-shade"></div>
+    <div id="ou-content">
+      <img id="ou-infinite" src="assets/infinite-logo.png" alt="Infinite Signature" />
+      <img id="ou-name" src="assets/babychia-logo.png" alt="Baby Chia" />
+      <div id="ou-date" class="gold">FRIDAY · 11 DEC 2026</div>
+      <div id="ou-rule"></div>
+      <div id="ou-rsvp">MORE INFO &amp; RSVP</div>
+      <div id="ou-p1" class="ou-phone gold">0813-8748-0731</div>
+      <div id="ou-p2" class="ou-phone gold">0813-1121-3053</div>
+      <div id="ou-addr">EXT LOBBY GIANT CAKUNG<br />(UJUNG MENTENG BISNIS CENTER) JAKARTA TIMUR</div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const beat = 60 / 130;
+
+    tl.fromTo("#ou-bgwrap", { scale: 1.3 }, { scale: 1.08, duration: 5.066, ease: "power2.out" }, 0);
+
+    tl.fromTo("#ou-infinite", { opacity: 0, scale: 1.4 }, { opacity: 1, scale: 1, duration: 0.7, ease: "expo.out" }, 0.05);
+    tl.fromTo("#ou-name", { opacity: 0, y: 40, scale: 0.85 }, { opacity: 1, y: 0, scale: 1, duration: 0.7, ease: "back.out(1.6)" }, beat * 1);
+    tl.fromTo("#ou-date", { opacity: 0, x: -120 }, { opacity: 1, x: 0, duration: 0.6, ease: "expo.out" }, beat * 2);
+    tl.fromTo("#ou-rule", { scaleX: 0 }, { scaleX: 1, duration: 0.7, ease: "expo.out" }, beat * 2.5);
+    tl.fromTo("#ou-rsvp", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.5, ease: "expo.out" }, beat * 3);
+    tl.fromTo("#ou-p1", { opacity: 0, x: 520 }, { opacity: 1, x: 0, duration: 0.6, ease: "expo.out" }, beat * 3.5);
+    tl.fromTo("#ou-p2", { opacity: 0, x: -520 }, { opacity: 1, x: 0, duration: 0.6, ease: "expo.out" }, beat * 4);
+    tl.fromTo("#ou-addr", { opacity: 0, y: 24 }, { opacity: 0.92, y: 0, duration: 0.6, ease: "expo.out" }, beat * 5);
+
+    // Kilau pada nomor telepon di ketukan
+    [beat * 7, beat * 9].forEach((t) => {
+      tl.fromTo([".ou-phone"], { scale: 1.05 }, { scale: 1, duration: 0.4, ease: "expo.out", immediateRender: false }, t);
+    });
+
+    window.__timelines["outro"] = tl;
+  </script>
+</template>

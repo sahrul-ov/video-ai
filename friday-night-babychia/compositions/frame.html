@@ -1,0 +1,147 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #12040a;
+    }
+    #fr-stage,
+    #fr-stage .layer,
+    #fr-vid .cam {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1080px;
+      height: 1920px;
+    }
+    #fr-stage .layer img {
+      width: 1080px;
+      height: 1920px;
+      display: block;
+    }
+    #fr-vid video {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1080px;
+      height: 1920px;
+      object-fit: cover;
+    }
+    #fr-shade {
+      background:
+        linear-gradient(180deg, rgba(20, 0, 4, 0.85) 0%, rgba(20, 0, 4, 0.25) 22%, rgba(0, 0, 0, 0) 34%, rgba(0, 0, 0, 0) 62%, rgba(30, 0, 0, 0.75) 82%, rgba(30, 0, 0, 0.95) 100%);
+    }
+    #fr-tint {
+      opacity: 0;
+      mix-blend-mode: screen;
+    }
+    #fr-logo {
+      position: absolute;
+      left: 350px;
+      top: 1130px;
+      width: 380px;
+    }
+    #fr-logo img {
+      width: 380px;
+      display: block;
+      filter: drop-shadow(0 0 18px rgba(255, 200, 110, 0.75)) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.8));
+    }
+    #fr-infinite {
+      position: absolute;
+      left: 390px;
+      top: 26px;
+      width: 300px;
+    }
+    #fr-infinite img {
+      width: 300px;
+      display: block;
+    }
+  </style>
+  <div id="root" data-composition-id="frame" data-width="1080" data-height="1920">
+    <div id="fr-stage">
+      <!-- Isi frame: video Baby Chia lalu klip DJ -->
+      <div class="layer" id="fr-vid">
+        <div class="cam" id="fr-cam0">
+          <video id="fr-talk" class="clip" src="assets/talk.mp4" data-start="0" data-duration="14.766" data-media-start="0" data-has-audio="true" data-volume="1.25" data-fade-out="0.2" playsinline></video>
+        </div>
+        <div class="cam" id="fr-cam1"><video id="fr-d1" class="clip" src="assets/dj.mp4" data-start="14.766" data-duration="0.934" data-media-start="1.2" muted playsinline></video></div>
+        <div class="cam" id="fr-cam2"><video id="fr-d2" class="clip" src="assets/dj.mp4" data-start="15.7" data-duration="0.933" data-media-start="4.6" muted playsinline></video></div>
+        <div class="cam" id="fr-cam3"><video id="fr-d3" class="clip" src="assets/dj.mp4" data-start="16.633" data-duration="0.9" data-media-start="8.2" muted playsinline></video></div>
+        <div class="cam" id="fr-cam4"><video id="fr-d4" class="clip" src="assets/dj.mp4" data-start="17.533" data-duration="0.933" data-media-start="11.3" muted playsinline></video></div>
+        <div class="cam" id="fr-cam5"><video id="fr-d5" class="clip" src="assets/dj.mp4" data-start="18.466" data-duration="0.934" data-media-start="13.6" muted playsinline></video></div>
+        <div class="cam" id="fr-cam6"><video id="fr-d6" class="clip" src="assets/dj.mp4" data-start="19.4" data-duration="0.9" data-media-start="16.1" muted playsinline></video></div>
+        <div class="cam" id="fr-cam7"><video id="fr-d7" class="clip" src="assets/dj.mp4" data-start="20.3" data-duration="1.4" data-media-start="18.4" muted playsinline></video></div>
+      </div>
+      <div class="layer" id="fr-tint"></div>
+      <div class="layer" id="fr-shade"></div>
+
+      <!-- Frame poster -->
+      <div class="layer" id="fr-footer"><img src="assets/footer.png" alt="Infinite Signature info & RSVP" /></div>
+      <div id="fr-logo"><img src="assets/babychia-logo.png" alt="Baby Chia" /></div>
+      <div class="layer" id="fr-orn"><img src="assets/ornaments.png" alt="" /></div>
+      <div class="layer" id="fr-title"><img src="assets/title.png" alt="Friday Night Party" /></div>
+      <div class="layer" id="fr-date"><img src="assets/date.png" alt="Friday 11 Dec 2026" /></div>
+      <div class="layer" id="fr-sign"><img src="assets/sign.png" alt="Resident DJ: Adje, Shita Evelyn, Ochie" /></div>
+      <div id="fr-infinite"><img src="assets/infinite-logo.png" alt="Infinite Signature" /></div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const beat = 60 / 130;
+
+    gsap.set("#fr-orn", { transformOrigin: "50% 0%" });
+    gsap.set("#fr-title", { transformOrigin: "50% 18%" });
+    gsap.set("#fr-date", { transformOrigin: "16% 56%" });
+    gsap.set("#fr-sign", { transformOrigin: "90% 52%" });
+    gsap.set("#fr-footer", { transformOrigin: "50% 100%" });
+    gsap.set("#fr-logo", { transformOrigin: "50% 50%" });
+
+    // Masuk dari whip: panggung datang dari bawah, mendarat buram lalu tajam
+    tl.fromTo("#fr-stage", { y: 1100 }, { y: 0, duration: 0.5, ease: "expo.out" }, 0);
+    tl.fromTo("#fr-cam0", { scale: 1.18 }, { scale: 1, duration: 1.4, ease: "expo.out" }, 0);
+
+    // Elemen frame masuk bergantian
+    tl.fromTo("#fr-title", { scale: 1.35, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.6, ease: "expo.out" }, 0.15);
+    tl.fromTo("#fr-orn", { y: -420 }, { y: 0, duration: 1.0, ease: "elastic.out(1, 0.55)" }, 0.2);
+    tl.fromTo("#fr-footer", { y: 480 }, { y: 0, duration: 0.8, ease: "expo.out" }, 0.25);
+    tl.fromTo("#fr-date", { x: -380, rotation: -14 }, { x: 0, rotation: 0, duration: 0.9, ease: "back.out(1.5)" }, 0.45);
+    tl.fromTo("#fr-sign", { x: 380, rotation: 14 }, { x: 0, rotation: 0, duration: 1.0, ease: "elastic.out(1, 0.6)" }, 0.6);
+    tl.fromTo("#fr-infinite", { opacity: 0, y: -30 }, { opacity: 1, y: 0, duration: 0.6, ease: "expo.out" }, 0.7);
+    tl.fromTo("#fr-logo", { opacity: 0, scale: 0.5, rotation: -8 }, { opacity: 1, scale: 1, rotation: 0, duration: 0.8, ease: "back.out(1.8)" }, 0.5);
+
+    // Gerak hidup yang halus: ornamen berayun, papan DJ bergoyang ringan
+    tl.to("#fr-orn", { rotation: 0.7, duration: beat * 4, ease: "sine.inOut", yoyo: true, repeat: 11 }, 1.2);
+    tl.to("#fr-sign", { rotation: 1.6, duration: beat * 4, ease: "sine.inOut", yoyo: true, repeat: 11 }, 1.6);
+    // Kalender berdetak tiap 2 bar
+    for (let k = 0; k < 7; k++) {
+      const t = 2.6 + k * beat * 4;
+      tl.fromTo("#fr-date", { scale: 1.07 }, { scale: 1, duration: 0.45, ease: "expo.out", immediateRender: false }, t);
+    }
+
+    // Bagian DJ (drop kedua): potong tiap 2 ketukan, punch-in + kilatan warna
+    const tints = [
+      "radial-gradient(circle at 50% 40%, rgba(255,210,120,0.9), rgba(255,120,40,0.4) 70%)",
+      "radial-gradient(circle at 50% 40%, rgba(255,70,70,0.9), rgba(140,0,20,0.4) 70%)",
+    ];
+    const djStarts = [14.766, 15.7, 16.633, 17.533, 18.466, 19.4, 20.3];
+    djStarts.forEach((t, i) => {
+      tl.fromTo(`#fr-cam${i + 1}`, { scale: 1.16, rotation: i % 2 ? 1.5 : -1.5 }, { scale: 1, rotation: 0, duration: 0.85, ease: "expo.out" }, t);
+      tl.set("#fr-tint", { background: tints[i % 2] }, t);
+      tl.fromTo("#fr-tint", { opacity: 0.75 }, { opacity: 0, duration: 0.4, ease: "power2.out" }, t);
+      tl.fromTo("#fr-logo", { scale: 1.14 }, { scale: 1, duration: 0.4, ease: "expo.out", immediateRender: false }, t);
+    });
+
+    // Keluar: frame terbelah ke atas/bawah, isi zoom-through
+    tl.to("#fr-title", { y: -500, opacity: 0, duration: 0.35, ease: "power3.in" }, 21.3);
+    tl.to("#fr-orn", { y: -500, duration: 0.35, ease: "power3.in" }, 21.3);
+    tl.to("#fr-infinite", { y: -300, opacity: 0, duration: 0.35, ease: "power3.in" }, 21.3);
+    tl.to("#fr-footer", { y: 600, duration: 0.35, ease: "power3.in" }, 21.3);
+    tl.to("#fr-date", { x: -500, duration: 0.35, ease: "power3.in" }, 21.3);
+    tl.to("#fr-sign", { x: 500, duration: 0.35, ease: "power3.in" }, 21.3);
+    tl.to("#fr-logo", { opacity: 0, duration: 0.3, ease: "power3.in" }, 21.3);
+    tl.to("#fr-cam7", { scale: 1.4, duration: 0.38, ease: "power3.in" }, 21.3);
+
+    window.__timelines["frame"] = tl;
+  </script>
+</template>

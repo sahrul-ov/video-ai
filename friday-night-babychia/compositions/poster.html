@@ -1,0 +1,98 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #12040a;
+    }
+    #po-cam,
+    #po-cam .layer {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1080px;
+      height: 1920px;
+    }
+    #po-cam .layer img {
+      width: 1080px;
+      height: 1920px;
+      display: block;
+    }
+    #po-bg {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1080px;
+      height: 1920px;
+      object-fit: cover;
+    }
+    #po-shade {
+      background: linear-gradient(180deg, rgba(10, 0, 2, 0.35) 0%, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0) 60%, rgba(25, 0, 0, 0.55) 100%);
+    }
+    #po-infinite {
+      position: absolute;
+      left: 390px;
+      top: 26px;
+      width: 300px;
+    }
+    #po-infinite img {
+      width: 300px;
+      display: block;
+    }
+  </style>
+  <div id="root" data-composition-id="poster" data-width="1080" data-height="1920">
+    <div id="po-cam">
+      <div class="layer" id="po-bgwrap">
+        <video id="po-bg" class="clip" src="assets/bg-tree.mp4" data-start="0" data-duration="7.834" data-media-start="0" data-playback-rate="0.64" muted playsinline></video>
+      </div>
+      <div class="layer" id="po-shade"></div>
+      <div class="layer" id="po-model"><img src="assets/model.png" alt="Baby Chia" /></div>
+      <div class="layer" id="po-footer"><img src="assets/footer.png" alt="Infinite Signature info & RSVP" /></div>
+      <div class="layer" id="po-orn"><img src="assets/ornaments.png" alt="" /></div>
+      <div class="layer" id="po-title"><img src="assets/title.png" alt="Friday Night Party" /></div>
+      <div class="layer" id="po-date"><img src="assets/date.png" alt="Friday 11 Dec 2026" /></div>
+      <div class="layer" id="po-sign"><img src="assets/sign.png" alt="Resident DJ: Adje, Shita Evelyn, Ochie" /></div>
+      <div id="po-infinite"><img src="assets/infinite-logo.png" alt="Infinite Signature" /></div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const beat = 60 / 130; // 0.4615 s
+
+    // Titik putar tiap layer (di tengah objeknya pada kanvas 1080×1920)
+    gsap.set("#po-orn", { transformOrigin: "50% 0%" });
+    gsap.set("#po-title", { transformOrigin: "50% 18%" });
+    gsap.set("#po-model", { transformOrigin: "50% 100%" });
+    gsap.set("#po-date", { transformOrigin: "16% 56%" });
+    gsap.set("#po-sign", { transformOrigin: "90% 52%" });
+    gsap.set("#po-footer", { transformOrigin: "50% 100%" });
+
+    // Latar menyala dari gelap
+    tl.fromTo("#po-bgwrap", { opacity: 0.2, scale: 1.2 }, { opacity: 1, scale: 1, duration: 1.4, ease: "power3.out" }, 0);
+
+    // Perakitan poster, satu elemen per ketukan setengah (overlap ±40%)
+    tl.fromTo("#po-orn", { y: -520, rotation: 0 }, { y: 0, duration: 1.0, ease: "elastic.out(1, 0.55)" }, 0);
+    tl.fromTo("#po-title", { scale: 0.2, opacity: 0, y: -60 }, { scale: 1, opacity: 1, y: 0, duration: 0.8, ease: "back.out(1.6)" }, beat * 0.5);
+    tl.fromTo("#po-model", { y: 380, opacity: 0, scale: 1.08 }, { y: 0, opacity: 1, scale: 1, duration: 1.1, ease: "expo.out" }, beat * 1);
+    tl.fromTo("#po-date", { x: -420, rotation: -18, opacity: 0 }, { x: 0, rotation: 0, opacity: 1, duration: 0.9, ease: "back.out(1.5)" }, beat * 2);
+    tl.fromTo("#po-sign", { x: 420, rotation: 16, opacity: 0 }, { x: 0, rotation: 0, opacity: 1, duration: 1.0, ease: "elastic.out(1, 0.6)" }, beat * 2.5);
+    tl.fromTo("#po-footer", { y: 560, opacity: 0 }, { y: 0, opacity: 1, duration: 0.9, ease: "expo.out" }, beat * 3);
+    tl.fromTo("#po-infinite", { y: -40, opacity: 0, scale: 0.8 }, { y: 0, opacity: 1, scale: 1, duration: 0.7, ease: "expo.out" }, beat * 3.5);
+
+    // Hiasan berayun pelan (fisik ornamen gantung)
+    tl.to("#po-orn", { rotation: 0.8, duration: beat * 4, ease: "sine.inOut", yoyo: true, repeat: 5 }, 1.0);
+
+    // Kamera: zoom ke detail seperti video referensi
+    //   tanggal → papan resident DJ → info RSVP → kembali ke poster utuh
+    tl.fromTo("#po-cam", { scale: 1, x: 0, y: 0 }, { scale: 1.9, x: 486, y: -209, duration: 1.3, ease: "power3.inOut" }, 2.75);
+    tl.to("#po-cam", { x: -486, y: -456, duration: 1.2, ease: "power3.inOut" }, 4.15);
+    tl.to("#po-cam", { x: 0, y: -864, duration: 1.0, ease: "power3.inOut" }, 5.45);
+    tl.to("#po-cam", { scale: 1, x: 0, y: 0, duration: 0.85, ease: "power3.inOut" }, 6.5);
+
+    // Whip vertikal keluar menuju frame (drop musik)
+    tl.to("#po-cam", { y: -1500, duration: 0.42, ease: "power3.in" }, 7.4);
+
+    window.__timelines["poster"] = tl;
+  </script>
+</template>

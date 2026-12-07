@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="id" data-resolution="portrait">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="assets/gsap.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: #000;
+      }
+      #root {
+        position: relative;
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+      }
+      .scene {
+        position: absolute;
+        inset: 0;
+      }
+      #flash,
+      #fade-black {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        opacity: 0;
+      }
+      #flash {
+        z-index: 50;
+        background: radial-gradient(circle at 50% 45%, #fff8e6 0%, #ffd27a 55%, #ff9a3c 100%);
+      }
+      #fade-black {
+        z-index: 51;
+        background: #000;
+      }
+    </style>
+  </head>
+  <body>
+    <!--
+      Friday Night Party · Baby Chia · Infinite Signature (11 Des 2026)
+      Beat grid: musik 130 BPM, ketukan pertama 0.44 s → beat(k) = 0.44 + k * 0.4615
+      Sambungan scene jatuh di beat 9, 16, 33 (drop), 80.
+    -->
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="42.433"
+      data-width="1080"
+      data-height="1920"
+      data-motion-blur="on"
+      data-motion-blur-shutter="270"
+    >
+      <!-- Scene 1 · Intro klip DJ + logo nama (0 → 4.6) -->
+      <div
+        id="intro"
+        class="scene"
+        data-composition-id="intro"
+        data-composition-src="compositions/intro.html"
+        data-start="0"
+        data-duration="4.6"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1080"
+        data-height="1920"
+      ></div>
+
+      <!-- Scene 2 · Judul besar FRIDAY Night Party + model (4.6 → 7.833) -->
+      <div
+        id="title"
+        class="scene"
+        data-composition-id="title"
+        data-composition-src="compositions/title.html"
+        data-start="4.6"
+        data-duration="3.233"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1080"
+        data-height="1920"
+      ></div>
+
+      <!-- Scene 3 · Poster dirakit layer per layer + kamera zoom detail (7.833 → 15.667) -->
+      <div
+        id="poster"
+        class="scene"
+        data-composition-id="poster"
+        data-composition-src="compositions/poster.html"
+        data-start="7.833"
+        data-duration="7.834"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1080"
+        data-height="1920"
+      ></div>
+
+      <!-- Scene 4 · Frame poster berisi video Baby Chia, lalu klip DJ on-beat (15.667 → 37.367) -->
+      <div
+        id="frame"
+        class="scene"
+        data-composition-id="frame"
+        data-composition-src="compositions/frame.html"
+        data-start="15.667"
+        data-duration="21.7"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1080"
+        data-height="1920"
+      ></div>
+
+      <!-- Scene 5 · Outro RSVP (37.367 → 42.433) -->
+      <div
+        id="outro"
+        class="scene"
+        data-composition-id="outro"
+        data-composition-src="compositions/outro.html"
+        data-start="37.367"
+        data-duration="5.066"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1080"
+        data-height="1920"
+      ></div>
+
+      <!-- Kilatan cahaya di sambungan scene -->
+      <div id="flash" class="clip" data-start="0" data-duration="42.433" data-track-index="2" data-layout-ignore></div>
+      <div id="fade-black" class="clip" data-start="0" data-duration="42.433" data-track-index="3" data-layout-ignore></div>
+
+      <!-- Musik: penuh, diturunkan saat Baby Chia bicara (15.667 → 30.433) -->
+      <audio
+        id="music-a"
+        class="clip"
+        src="assets/music.m4a"
+        data-start="0"
+        data-duration="15.667"
+        data-media-start="0"
+        data-volume="1"
+        data-fade-out="0.25"
+        data-track-index="10"
+      ></audio>
+      <audio
+        id="music-duck"
+        class="clip"
+        src="assets/music.m4a"
+        data-start="15.667"
+        data-duration="14.766"
+        data-media-start="15.667"
+        data-volume="0.32"
+        data-fade-in="0.2"
+        data-fade-out="0.3"
+        data-track-index="10"
+      ></audio>
+      <audio
+        id="music-b"
+        class="clip"
+        src="assets/music.m4a"
+        data-start="30.433"
+        data-duration="12"
+        data-media-start="30.433"
+        data-volume="1"
+        data-fade-in="0.3"
+        data-fade-out="1.8"
+        data-track-index="10"
+      ></audio>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+
+      // Kilatan di sambungan: naik cepat, turun dengan ekor panjang
+      let firstFlash = true;
+      const flashAt = (t, peak, len) => {
+        tl.fromTo("#flash", { opacity: 0 }, { opacity: peak, duration: 0.07, ease: "power2.in", immediateRender: firstFlash }, t - 0.07);
+        firstFlash = false;
+        tl.to("#flash", { opacity: 0, duration: len, ease: "expo.out" }, t);
+      };
+      flashAt(1.367, 0.35, 0.3);
+      flashAt(2.3, 0.3, 0.3);
+      flashAt(3.2, 0.3, 0.3);
+      flashAt(4.6, 0.95, 0.55);
+      flashAt(7.833, 0.85, 0.5);
+      flashAt(15.667, 1, 0.6);
+      flashAt(30.433, 0.7, 0.45);
+      flashAt(37.367, 0.9, 0.6);
+
+      // Penutup: fade ke hitam
+      tl.fromTo("#fade-black", { opacity: 0 }, { opacity: 1, duration: 0.9, ease: "power2.in" }, 41.45);
+
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>
