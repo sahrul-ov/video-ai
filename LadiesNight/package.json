@@ -1,0 +1,10 @@
+{
+  "name": "ladies-night-infinite",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npx --yes hyperframes@0.10.25 preview",
+    "check": "npx --yes hyperframes@0.10.25 check",
+    "render": "npx --yes hyperframes@0.10.25 render --quality high -o ../Hasil/Ladies_Night_Infinite_16DES.mp4"
+  }
+}

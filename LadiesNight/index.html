@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="id" data-resolution="portrait">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="assets/gsap.min.js"></script>
+    <style>
+      @font-face {
+        font-family: "Unbounded";
+        src: url("assets/fonts/Unbounded.ttf") format("truetype");
+        font-weight: 200 900;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+      #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #050304; }
+
+      /* Setiap layer parallax = bidang penuh 1080x1920, origin di tengah frame */
+      .layer { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; transform-origin: 50% 45%; }
+      .abs { position: absolute; display: block; }
+      video.full { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: cover; }
+
+      #bg-dim { position: absolute; inset: 0; background: #000; opacity: 0.55; }
+      #bg-tint {
+        position: absolute; inset: 0;
+        background:
+          radial-gradient(ellipse 80% 45% at 50% 30%, rgba(255, 190, 90, 0.18), rgba(0, 0, 0, 0) 70%),
+          linear-gradient(180deg, rgba(10, 4, 4, 0.55) 0%, rgba(0, 0, 0, 0) 22%, rgba(0, 0, 0, 0) 50%, rgba(25, 4, 6, 0.65) 100%);
+      }
+
+      #club-layer { opacity: 0; }
+      #club-grade {
+        position: absolute; inset: 0;
+        background: linear-gradient(180deg, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0) 20%, rgba(0, 0, 0, 0) 45%, rgba(10, 2, 4, 0.9) 78%, rgba(8, 2, 3, 0.96) 100%);
+      }
+      .club-cam { position: absolute; inset: 0; transform-origin: 50% 40%; }
+
+      #logo-wrap { left: 340px; top: 22px; width: 400px; height: 192px; }
+      #logo-wrap video { width: 400px; height: 192px; display: block; }
+      #title { left: 95px; top: 180px; width: 890px; height: 548px; filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.6)); }
+
+      .talent { filter: drop-shadow(0 24px 40px rgba(0, 0, 0, 0.65)); }
+      #t-adje { left: 115px; top: 450px; width: 850px; height: 1275px; }
+      #t-ochie { left: -185px; top: 610px; width: 845px; height: 1500px; }
+      #t-shita { left: 445px; top: 630px; width: 845px; height: 1500px; }
+
+      #orn { left: 0; top: 1300px; width: 1080px; height: 640px; }
+
+      #shade {
+        position: absolute; left: 0; top: 0; width: 1080px; height: 1920px;
+        background: linear-gradient(180deg, rgba(0, 0, 0, 0) 52%, rgba(12, 3, 5, 0.72) 66%, rgba(10, 2, 4, 0.94) 82%, rgba(8, 2, 3, 0.98) 100%);
+      }
+
+      #i-date { left: 660px; top: 1105px; width: 320px; height: 137.5px; }
+      #i-tag { left: 100px; top: 1285px; width: 145px; height: 45px; }
+      #i-n1 { left: 100px; top: 1345px; width: 375px; height: 77.5px; }
+      #i-n2 { left: 100px; top: 1432.5px; width: 350px; height: 75.5px; }
+      #i-n3 { left: 100px; top: 1519px; width: 875px; height: 72px; }
+      #i-bottom { left: 100px; top: 1602.5px; width: 880px; height: 177.5px; }
+
+      .flake { position: absolute; border-radius: 50%; background: radial-gradient(circle, rgba(255, 244, 220, 0.95) 0%, rgba(255, 214, 150, 0.35) 45%, rgba(255, 200, 120, 0) 70%); }
+
+      #flash {
+        position: absolute; inset: 0; opacity: 0; pointer-events: none; z-index: 40;
+        background: radial-gradient(circle at 50% 42%, #fffaf0 0%, #ffe0a0 40%, #e0902c 80%, #8a2a10 100%);
+        mix-blend-mode: screen;
+      }
+      #fade-black { position: absolute; inset: 0; background: #000; opacity: 0; z-index: 45; }
+
+      /* Ending RSVP krom 3D */
+      #rsvp { position: absolute; inset: 0; opacity: 0; z-index: 30; perspective: 1400px; }
+      #rsvp-bg { position: absolute; inset: 0; overflow: hidden; }
+      #rsvp-bg video { filter: blur(14px) brightness(0.55) saturate(1.2); transform: scale(1.15); }
+      #rsvp-vig { position: absolute; inset: 0; background: radial-gradient(ellipse 75% 55% at 50% 50%, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.75) 100%); }
+      #rsvp-stack { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; transform-style: preserve-3d; }
+      .chrome-line { position: absolute; left: 0; width: 1080px; text-align: center; transform-style: preserve-3d; }
+      .chrome-line span {
+        position: absolute; left: 0; top: 0; width: 1080px; display: block;
+        font-family: "Unbounded", sans-serif; font-weight: 900; letter-spacing: -2px; line-height: 1;
+      }
+      .chrome-line .ext {
+        color: #2a2a30;
+        text-shadow:
+          2px 2px 0 #3a3a42, 4px 4px 0 #34343c, 6px 6px 0 #2e2e35, 8px 8px 0 #28282e, 10px 10px 0 #222227,
+          12px 12px 0 #1c1c20, 14px 14px 0 #161619, 18px 22px 30px rgba(0, 0, 0, 0.7);
+      }
+      .chrome-line .face {
+        background: linear-gradient(180deg, #ffffff 0%, #e8e8ee 22%, #8d8f99 46%, #2f3038 52%, #c9cad2 62%, #ffffff 78%, #a7a8b0 100%);
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+      }
+      .chrome-line .gold {
+        background: linear-gradient(180deg, #fff6d8 0%, #f3cd7a 25%, #a8681e 48%, #4a2508 53%, #e2b25c 64%, #fff3cf 80%, #b98330 100%);
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+      }
+      #sheen {
+        position: absolute; left: -400px; top: 0; width: 260px; height: 1920px; opacity: 0;
+        background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.35) 50%, rgba(255, 255, 255, 0) 100%);
+        transform: skewX(-18deg); mix-blend-mode: overlay;
+      }
+    </style>
+  </head>
+  <body>
+    <!--
+      LADIES NIGHT · Infinite Signature · Rabu 16 Des
+      Musik = audio video contoh (30 dtk). Grid ketukan ±0.425 dtk mulai 1.1 dtk.
+      Struktur mengikuti video contoh: judul → talent naik (zoom-out parallax) → flyer
+      → klip klub → flyer lagi → ending RSVP krom 3D.
+    -->
+    <div id="root" data-composition-id="main" data-start="0" data-duration="30" data-width="1080" data-height="1920">
+      <!-- ===== Layer parallax (paling belakang → paling depan) ===== -->
+      <div id="L-bg" class="layer">
+        <video id="bg-vid" class="clip full" src="assets/bg.mp4" data-start="0" data-duration="30" data-media-start="0" muted playsinline></video>
+        <div id="bg-tint"></div>
+        <div id="bg-dim"></div>
+      </div>
+
+      <div id="club-layer" class="layer">
+        <div class="club-cam" id="cc1">
+          <video id="club1" class="clip full" src="assets/club.mp4" data-start="9.7" data-duration="1.75" data-media-start="4.0" muted playsinline></video>
+        </div>
+        <div class="club-cam" id="cc2">
+          <video id="club2" class="clip full" src="assets/club.mp4" data-start="11.45" data-duration="1.7" data-media-start="8.0" muted playsinline></video>
+        </div>
+        <div class="club-cam" id="cc3">
+          <video id="club3" class="clip full" src="assets/club.mp4" data-start="13.15" data-duration="1.3" data-media-start="13.0" muted playsinline></video>
+        </div>
+        <div class="club-cam" id="cc4">
+          <video id="club4" class="clip full" src="assets/club.mp4" data-start="14.45" data-duration="1.3" data-media-start="15.3" muted playsinline></video>
+        </div>
+        <div id="club-grade"></div>
+      </div>
+
+      <div id="L-title" class="layer">
+        <div id="title-in" class="abs" style="left: 0; top: 0; width: 1080px; height: 1920px">
+          <img id="title" class="abs" src="assets/title.png" alt="" />
+        </div>
+      </div>
+
+      <div id="L-adje" class="layer"><img id="t-adje" class="abs talent" src="assets/talent-adje.png" alt="" style="object-fit: contain" /></div>
+      <div id="L-ochie" class="layer"><img id="t-ochie" class="abs talent" src="assets/talent-ochie.png" alt="" style="object-fit: contain" /></div>
+      <div id="L-shita" class="layer"><img id="t-shita" class="abs talent" src="assets/talent-shita.png" alt="" style="object-fit: contain" /></div>
+
+      <div id="L-orn" class="layer"><img id="orn" class="abs" src="assets/ornaments.png" alt="" /></div>
+
+      <div id="shade"></div>
+
+      <div id="L-logo" class="layer">
+        <div id="logo-wrap" class="abs">
+          <video id="logo" class="clip" src="assets/logo.webm" data-start="0" data-duration="30" data-media-start="0" muted playsinline></video>
+        </div>
+      </div>
+
+      <div id="L-info" class="layer">
+        <img id="i-date" class="abs" src="assets/info-date.png" alt="" />
+        <img id="i-tag" class="abs" src="assets/info-tag.png" alt="" />
+        <img id="i-n1" class="abs" src="assets/info-n1.png" alt="" />
+        <img id="i-n2" class="abs" src="assets/info-n2.png" alt="" />
+        <img id="i-n3" class="abs" src="assets/info-n3.png" alt="" />
+        <img id="i-bottom" class="abs" src="assets/info-bottom.png" alt="" />
+      </div>
+
+      <div id="L-snow" class="layer"></div>
+
+      <!-- ===== Ending RSVP ===== -->
+      <div id="rsvp">
+        <div id="rsvp-bg">
+          <video id="rsvp-vid" class="clip full" src="assets/bg.mp4" data-start="22.3" data-duration="7.7" data-media-start="8" muted playsinline></video>
+          <div id="rsvp-vig"></div>
+        </div>
+        <div id="rsvp-stack">
+          <div class="chrome-line" id="r0" style="top: 440px; height: 190px">
+            <span class="ext" style="font-size: 170px">RSVP</span><span class="gold" style="font-size: 170px">RSVP</span>
+          </div>
+          <div class="chrome-line" id="r1" style="top: 680px; height: 200px">
+            <span class="ext" style="font-size: 196px">0813</span><span class="face" style="font-size: 196px">0813</span>
+          </div>
+          <div class="chrome-line" id="r2" style="top: 895px; height: 200px">
+            <span class="ext" style="font-size: 196px">8748</span><span class="face" style="font-size: 196px">8748</span>
+          </div>
+          <div class="chrome-line" id="r3" style="top: 1110px; height: 200px">
+            <span class="ext" style="font-size: 196px">0731</span><span class="face" style="font-size: 196px">0731</span>
+          </div>
+          <div class="chrome-line" id="r4" style="top: 1365px; height: 90px">
+            <span class="ext" style="font-size: 66px; letter-spacing: 0">0813 1121 3053</span><span class="gold" style="font-size: 66px; letter-spacing: 0">0813 1121 3053</span>
+          </div>
+        </div>
+        <div id="sheen"></div>
+      </div>
+
+      <div id="flash"></div>
+      <div id="fade-black"></div>
+
+      <audio id="music" class="clip" src="assets/music.m4a" data-start="0" data-duration="30" data-media-start="0" data-volume="1" data-fade-out="0.6"></audio>
+    </div>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+
+      /* ---------- Kamera parallax ----------
+         Satu "zoom kamera" diterjemahkan ke tiap layer dengan kedalaman berbeda:
+         layer belakang bergerak sedikit, layer depan bergerak banyak → efek parallax. */
+      const DEPTH = {
+        "#L-bg": 0.3,
+        "#L-title": 0.55,
+        "#L-logo": 0.4,
+        "#L-adje": 0.8,
+        "#L-ochie": 1.0,
+        "#L-shita": 1.05,
+        "#L-orn": 1.4,
+        "#L-info": 0.22,
+        "#L-snow": 1.7,
+      };
+      const camState = (z, x, y) => (d) => ({ scale: 1 + (z - 1) * d, x: x * d, y: y * d });
+      function camSet(t, z, x, y) {
+        const s = camState(z, x, y);
+        for (const [sel, d] of Object.entries(DEPTH)) tl.set(sel, s(d), t);
+      }
+      function cam(t, dur, z, x, y, ease) {
+        const s = camState(z, x, y);
+        for (const [sel, d] of Object.entries(DEPTH)) tl.to(sel, { ...s(d), duration: dur, ease: ease || "sine.inOut" }, t);
+      }
+
+      /* ---------- Salju / bokeh (deterministik, seeded) ---------- */
+      let seed = 1607;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      const snow = document.getElementById("L-snow");
+      for (let i = 0; i < 70; i++) {
+        const el = document.createElement("div");
+        el.className = "flake";
+        const near = rnd() < 0.18;
+        const size = near ? 26 + rnd() * 34 : 5 + rnd() * 11;
+        el.style.width = el.style.height = size + "px";
+        el.style.left = rnd() * 1080 + "px";
+        el.style.top = "0px";
+        el.style.opacity = near ? 0.55 : 0.5 + rnd() * 0.5;
+        if (near) el.style.filter = "blur(4px)";
+        snow.appendChild(el);
+        const period = (near ? 4.5 : 7) + rnd() * 5;
+        const phase = rnd() * period;
+        const sway = 20 + rnd() * 40;
+        // jatuh linear & berulang tanpa batas (modifiers = deterministik terhadap waktu)
+        const off = (phase / period) * 2080;
+        tl.fromTo(el, { y: 0 }, { y: (2080 * 30) / period, duration: 30, ease: "none",
+          modifiers: { y: (v) => (((parseFloat(v) + off) % 2080) - 80) + "px" } }, 0);
+        tl.fromTo(el, { x: -sway }, { x: sway, duration: period / 2, ease: "sine.inOut", yoyo: true, repeat: Math.ceil(60 / period) }, 0);
+      }
+
+      /* ================= 0 – 3.25 · INTRO ================= */
+      camSet(0, 1.3, 0, 60);
+      tl.set("#bg-dim", { opacity: 0.85 }, 0);
+      tl.to("#bg-dim", { opacity: 0.3, duration: 3, ease: "sine.out" }, 0);
+      cam(0, 3.25, 1.18, 0, 40, "sine.out");
+
+      // Logo Infinite: muncul besar di tengah lalu naik ke posisi atas
+      tl.set("#logo-wrap", { opacity: 0, scale: 1.9, y: 640 }, 0);
+      tl.to("#logo-wrap", { opacity: 1, duration: 0.6, ease: "power2.out" }, 0.2);
+      tl.to("#logo-wrap", { scale: 1, y: 0, duration: 1.3, ease: "expo.inOut" }, 1.1);
+
+      // Judul: zoom-in dari besar & blur, mengendap di tengah, lalu naik bersama kamera
+      tl.set("#title-in", { opacity: 0, scale: 2.4, y: 380, filter: "blur(18px)", transformOrigin: "50% 25%" }, 0);
+      tl.to("#title-in", { opacity: 1, scale: 1.12, filter: "blur(0px)", duration: 1.5, ease: "expo.out" }, 1.1);
+      tl.to("#title-in", { scale: 1.16, duration: 0.65, ease: "sine.inOut" }, 2.6);
+
+      // Talent & info disiapkan di luar frame
+      tl.set(["#t-adje", "#t-ochie", "#t-shita"], { y: 1100, opacity: 1 }, 0);
+      tl.set(["#i-date", "#i-tag", "#i-n1", "#i-n2", "#i-n3", "#i-bottom"], { opacity: 0 }, 0);
+      tl.set("#orn", { y: 420, opacity: 0 }, 0);
+
+      /* ================= 3.25 – 9.6 · FLYER TERBENTUK ================= */
+      tl.to("#title-in", { scale: 1, y: 0, duration: 1.6, ease: "expo.inOut" }, 3.0);
+      tl.to("#t-adje", { y: 0, duration: 1.7, ease: "expo.out" }, 3.25);
+      tl.to("#t-ochie", { y: 0, duration: 1.7, ease: "expo.out" }, 3.45);
+      tl.to("#t-shita", { y: 0, duration: 1.7, ease: "expo.out" }, 3.65);
+      // zoom kamera besar → keluar halus (parallax zoom-out seperti contoh)
+      tl.set("#L-adje,#L-ochie,#L-shita", { scale: 1.55 }, 3.24);
+      cam(3.25, 2.4, 1.0, 0, 0, "power3.inOut");
+
+      tl.to("#orn", { y: 0, opacity: 1, duration: 1.4, ease: "expo.out" }, 4.1);
+
+      tl.fromTo("#i-date", { x: 260, opacity: 0 }, { x: 0, opacity: 1, duration: 0.8, ease: "expo.out" }, 3.9);
+      tl.fromTo("#i-tag", { x: -80, opacity: 0 }, { x: 0, opacity: 1, duration: 0.6, ease: "expo.out" }, 4.55);
+      ["#i-n1", "#i-n2", "#i-n3"].forEach((s, k) => {
+        tl.fromTo(s, { x: -140, opacity: 0, filter: "blur(10px)" }, { x: 0, opacity: 1, filter: "blur(0px)", duration: 0.75, ease: "expo.out" }, 4.75 + k * 0.21);
+      });
+      tl.fromTo("#i-bottom", { y: 50, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, ease: "expo.out" }, 5.6);
+
+      // tahan: dorong kamera pelan (parallax push-in halus)
+      cam(5.65, 3.85, 1.09, -12, -24, "sine.inOut");
+      // ketukan kecil pada tanggal
+      [6.25, 7.95].forEach((t) => tl.fromTo("#i-date", { scale: 1.08 }, { scale: 1, duration: 0.5, ease: "expo.out", immediateRender: false }, t));
+      // dorong cepat ke transisi
+      cam(9.2, 0.5, 1.32, 0, -40, "power3.in");
+
+      /* ================= 9.5 – 15.75 · KLIP KLUB ================= */
+      tl.to("#flash", { opacity: 1, duration: 0.22, ease: "power2.in" }, 9.48);
+      tl.to("#flash", { opacity: 0, duration: 0.45, ease: "power2.out" }, 9.7);
+      tl.set(["#L-title", "#L-adje", "#L-ochie", "#L-shita", "#L-orn"], { opacity: 0 }, 9.7);
+      tl.set("#club-layer", { opacity: 1 }, 9.7);
+      tl.set("#L-logo", { opacity: 0 }, 9.7);
+      tl.set("#L-logo", { opacity: 1 }, 15.6);
+      camSet(9.7, 1.0, 0, 0);
+      // punch-in tiap potongan, jatuh di ketukan
+      [["#cc1", 9.7, 1.75], ["#cc2", 11.45, 1.7], ["#cc3", 13.15, 1.3], ["#cc4", 14.45, 1.3]].forEach(([s, t, d], k) => {
+        tl.fromTo(s, { scale: 1.22, rotation: k % 2 ? 1.5 : -1.5 }, { scale: 1.0, rotation: 0, duration: 0.9, ease: "expo.out" }, t);
+        tl.to(s, { scale: 1.07, duration: Math.max(0.3, d - 0.9), ease: "sine.inOut" }, t + 0.9);
+      });
+      tl.fromTo("#i-date", { scale: 1.1 }, { scale: 1, duration: 0.5, ease: "expo.out", immediateRender: false }, 11.45);
+      tl.fromTo("#i-date", { scale: 1.1 }, { scale: 1, duration: 0.5, ease: "expo.out", immediateRender: false }, 13.15);
+
+      /* ================= 15.5 – 22.3 · FLYER LAGI (parallax zoom) ================= */
+      tl.to("#flash", { opacity: 1, duration: 0.2, ease: "power2.in" }, 15.4);
+      tl.to("#flash", { opacity: 0, duration: 0.5, ease: "power2.out" }, 15.6);
+      tl.set("#club-layer", { opacity: 0 }, 15.6);
+      tl.set(["#L-title", "#L-adje", "#L-ochie", "#L-shita", "#L-orn"], { opacity: 1 }, 15.6);
+      camSet(15.6, 1.4, 0, 90);
+      cam(15.6, 2.6, 1.0, 0, 0, "expo.out");
+      // drift halus kiri → kanan sambil zoom-in pelan
+      cam(18.2, 3.6, 1.12, 26, -30, "sine.inOut");
+      [18.05, 19.75, 21.5].forEach((t) => tl.fromTo("#title", { scale: 1.035 }, { scale: 1, duration: 0.6, ease: "expo.out", immediateRender: false }, t));
+      cam(21.8, 0.55, 1.5, 0, -60, "power3.in");
+
+      /* ================= 22.3 – 30 · ENDING RSVP KROM 3D ================= */
+      tl.to("#flash", { opacity: 1, duration: 0.22, ease: "power2.in" }, 22.1);
+      tl.to("#flash", { opacity: 0, duration: 0.6, ease: "power2.out" }, 22.32);
+      tl.set("#rsvp", { opacity: 1 }, 22.32);
+      tl.set(["#L-title", "#L-adje", "#L-ochie", "#L-shita", "#L-orn", "#L-info", "#shade", "#L-logo"], { opacity: 0 }, 22.32);
+
+      const lines = ["#r0", "#r1", "#r2", "#r3", "#r4"];
+      tl.set(lines, { rotationY: -100, rotationX: 18, z: -600, opacity: 0 }, 0);
+      lines.forEach((s, k) => {
+        tl.to(s, { rotationY: 0, rotationX: 0, z: 0, opacity: 1, duration: 1.2, ease: "expo.out" }, 22.45 + k * 0.17);
+      });
+      // goyang 3D pelan (seperti kamera mengitari tulisan krom)
+      tl.fromTo("#rsvp-stack", { rotationY: 0, rotationX: 0, scale: 1 }, { rotationY: 16, rotationX: -6, scale: 1.04, duration: 2.6, ease: "sine.inOut" }, 23.6);
+      tl.to("#rsvp-stack", { rotationY: -14, rotationX: 5, scale: 1.08, duration: 2.4, ease: "sine.inOut" }, 26.2);
+      tl.fromTo("#sheen", { x: 0, opacity: 0.9 }, { x: 1700, opacity: 0.9, duration: 1.3, ease: "power2.inOut" }, 24.0);
+      tl.fromTo("#sheen", { x: 0, opacity: 0.9 }, { x: 1700, opacity: 0.9, duration: 1.3, ease: "power2.inOut", immediateRender: false }, 26.6);
+      // putar keluar seperti contoh
+      lines.forEach((s, k) => {
+        tl.to(s, { rotationY: 200, z: -300, duration: 1.4, ease: "power3.in" }, 28.25 + k * 0.08);
+      });
+      tl.to("#fade-black", { opacity: 1, duration: 0.5, ease: "power1.in" }, 29.5);
+
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>
